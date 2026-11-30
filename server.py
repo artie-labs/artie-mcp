@@ -127,8 +127,10 @@ _EXCHANGE_EXPIRY_SKEW_SECONDS = 30.0
 # Bounded retry when Dashboard rate-limits minting (RFC 8628 slow_down).
 _SLOW_DOWN_MAX_ATTEMPTS = 5
 _SLOW_DOWN_SECONDS = 5.0
-# Exchange errors that mean "sign in again" (no grant, or the WorkOS token is bad).
-_REAUTHENTICATE_ERRORS = {"authorization_required", "invalid_token"}
+_REAUTHENTICATE_HINT = (
+    "Re-authenticate the Artie MCP server in your MCP client "
+    "(in Claude Code: /mcp, select artie, then re-authenticate)"
+)
 
 
 @dataclass
@@ -215,37 +217,40 @@ class _DeviceLinkAuth(httpx.Auth):
                     await asyncio.sleep(_SLOW_DOWN_SECONDS)
                     continue
 
-                # No grant for this connection (none yet, expired or disconnected):
-                # access is picked during sign-in, so only signing in again fixes it.
-                if payload.get("error") in _REAUTHENTICATE_ERRORS:
-                    if payload.get("error") == "invalid_token":
-                        # Also what an AuthKit issuer/audience mismatch looks like,
-                        # which re-authenticating can't fix: make it visible.
+                # match compares with ==, so a gateway's non-string "error" falls
+                # through to the generic message instead of raising TypeError.
+                description = payload.get("error_description")
+                match payload.get("error"):
+                    case "authorization_required":
+                        # No grant for this connection (none yet, expired or disconnected):
+                        # access is picked during sign-in, so only signing in again fixes it.
+                        raise RuntimeError(
+                            "No Artie access is set up for this connection. "
+                            f"{_REAUTHENTICATE_HINT} and choose the environment and "
+                            "scopes in the browser."
+                        )
+                    case "invalid_token":
+                        # Usually an expired sign-in or grant, which signing in again fixes.
+                        # A verifier or AuthKit issuer/audience mismatch looks the same and
+                        # signing in again can't fix it, so log it for operators.
                         logger.warning(
                             "Artie token exchange rejected the WorkOS token: %s",
-                            payload.get("error_description", ""),
+                            description,
                         )
-                    raise RuntimeError(
-                        "No Artie access is set up for this connection. "
-                        "Re-authenticate the Artie MCP server in your MCP client "
-                        "(in Claude Code: /mcp, select artie, then re-authenticate) "
-                        "and choose the environment and scopes in the browser."
-                    )
-                # Denials and server errors: say what happened. Some denials (access
-                # removed, role changed) are fixed by signing in again to choose anew.
-                description = payload.get("error_description")
-                if not description:
-                    # Server errors carry only "error" (with a support reference).
-                    detail = payload.get("error")
-                    raise RuntimeError(
-                        "Artie token exchange failed; try this command again shortly."
-                        + (f" ({detail})" if detail else "")
-                    )
-                raise RuntimeError(
-                    f"Artie token exchange failed: {description}. If this connection's "
-                    "access changed, re-authenticate the Artie MCP server to choose "
-                    "it again."
-                )
+                        raise RuntimeError(
+                            f"Artie couldn't accept this connection's sign-in ({description}). "
+                            f"{_REAUTHENTICATE_HINT}. If it keeps failing, contact Artie support."
+                        )
+                    case "access_denied":
+                        # Access removed, role changed or environment gone: signing in
+                        # again lets the user choose different access.
+                        raise RuntimeError(
+                            f"Artie token exchange failed: {description}. "
+                            f"{_REAUTHENTICATE_HINT} to choose different access."
+                        )
+                # invalid_client, invalid_request, unsupported_grant_type: signing in
+                # again can't fix these, so pass the Dashboard's reason through.
+                raise RuntimeError(f"Artie token exchange failed: {description}.")
 
     def _store_credential(self, key: str, payload: dict[str, Any]) -> str:
         access_token = payload.get("access_token")
@@ -274,10 +279,21 @@ class _DeviceLinkAuth(httpx.Auth):
             return "pending", body
         if error == "slow_down":
             return "slow_down", body
+        if not body.get("error_description"):
+            # Not an OAuth error: a proxy's HTML 502/504, a 404 from a wrong URL, or a
+            # Dashboard 500/503 whose "error" is a message (500s carry a support
+            # reference). Only the HTTP status says what broke, so keep it.
+            logger.warning(
+                "Artie token exchange failed (%s): %s",
+                response.status_code,
+                response.text,
+            )
+            raise RuntimeError(
+                f"Artie token exchange failed (HTTP {response.status_code}); "
+                "try this command again shortly." + (f" ({error})" if error else "")
+            )
         logger.info(
-            "Artie token exchange not ready (%s): %s",
-            response.status_code,
-            error or response.text,
+            "Artie token exchange not ready (%s): %s", response.status_code, error
         )
         return "error", body
 

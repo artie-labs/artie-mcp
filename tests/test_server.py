@@ -450,6 +450,22 @@ class TestServer(unittest.TestCase):
 
         async def exchange(_token: str):
             return "error", {
+                "error": "invalid_client",
+                "error_description": "the MCP client must register via CIMD or DCR",
+            }
+
+        with patch.object(auth, "_exchange", side_effect=exchange):
+            with self.assertRaises(RuntimeError) as ctx:
+                asyncio.run(auth._credential(_encode_jwt({"sub": "acct-123"})))
+
+        self.assertIn("must register via CIMD or DCR", str(ctx.exception))
+        self.assertNotIn("Re-authenticate", str(ctx.exception))
+
+    def test_credential_asks_to_reauthenticate_on_access_denied(self):
+        auth = self.server._DeviceLinkAuth()
+
+        async def exchange(_token: str):
+            return "error", {
                 "error": "access_denied",
                 "error_description": "account is not a member of the granted company",
             }
@@ -458,38 +474,76 @@ class TestServer(unittest.TestCase):
             with self.assertRaises(RuntimeError) as ctx:
                 asyncio.run(auth._credential(_encode_jwt({"sub": "acct-123"})))
 
-        self.assertIn(
-            "Artie token exchange failed: account is not a member of the granted company",
-            str(ctx.exception),
-        )
-        self.assertIn("re-authenticate", str(ctx.exception))
+        self.assertIn("not a member of the granted company", str(ctx.exception))
+        self.assertIn("Re-authenticate", str(ctx.exception))
 
     def test_credential_asks_to_reconnect_on_invalid_token(self):
         auth = self.server._DeviceLinkAuth()
 
         async def exchange(_token: str):
-            return "error", {"error": "invalid_token"}
+            return "error", {
+                "error": "invalid_token",
+                "error_description": "subject token verification failed",
+            }
 
         with (
             patch.object(auth, "_exchange", side_effect=exchange),
-            self.assertLogs(self.server.logger, level="WARNING"),
+            self.assertLogs(self.server.logger, level="WARNING") as logs,
         ):
             with self.assertRaises(RuntimeError) as ctx:
                 asyncio.run(auth._credential(_encode_jwt({"sub": "acct-123"})))
 
+        self.assertIn("subject token verification failed", logs.output[0])
+        self.assertIn("subject token verification failed", str(ctx.exception))
         self.assertIn("Re-authenticate", str(ctx.exception))
 
-    def test_credential_reports_server_errors_as_temporary(self):
+    def test_credential_ignores_a_non_string_error(self):
         auth = self.server._DeviceLinkAuth()
 
         async def exchange(_token: str):
-            return "error", {"error": "Something went wrong; reference abc123."}
+            return "error", {"error": {"code": 1}, "error_description": "bad gateway"}
 
         with patch.object(auth, "_exchange", side_effect=exchange):
             with self.assertRaises(RuntimeError) as ctx:
                 asyncio.run(auth._credential(_encode_jwt({"sub": "acct-123"})))
 
-        self.assertIn("try this command again shortly", str(ctx.exception))
+        self.assertEqual(
+            "Artie token exchange failed: bad gateway.", str(ctx.exception)
+        )
+
+    def test_exchange_reports_status_for_a_non_json_error(self):
+        # A proxy's HTML 502 (or a 404 from a wrong URL) parses to {}.
+        auth = self.server._DeviceLinkAuth()
+
+        async def post(*_args, **_kwargs):
+            return httpx.Response(502, text="<html>Bad Gateway</html>")
+
+        with (
+            patch.object(auth._client, "post", side_effect=post),
+            self.assertLogs(self.server.logger, level="WARNING") as logs,
+        ):
+            with self.assertRaises(RuntimeError) as ctx:
+                asyncio.run(auth._exchange(_encode_jwt({"sub": "acct-123"})))
+
+        self.assertIn("HTTP 502", str(ctx.exception))
+        self.assertIn("502", logs.output[0])
+
+    def test_exchange_keeps_the_support_reference_from_server_errors(self):
+        auth = self.server._DeviceLinkAuth()
+
+        async def post(*_args, **_kwargs):
+            return httpx.Response(
+                500, json={"error": "Something went wrong; reference abc123."}
+            )
+
+        with (
+            patch.object(auth._client, "post", side_effect=post),
+            self.assertLogs(self.server.logger, level="WARNING"),
+        ):
+            with self.assertRaises(RuntimeError) as ctx:
+                asyncio.run(auth._exchange(_encode_jwt({"sub": "acct-123"})))
+
+        self.assertIn("HTTP 500", str(ctx.exception))
         self.assertIn("reference abc123", str(ctx.exception))
 
     def test_credential_exchanges_approved_grant(self):
