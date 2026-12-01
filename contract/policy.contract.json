@@ -1,7 +1,7 @@
 {
   "formatVersion": 2,
-  "policySHA256": "304f85a88f0da4a605f574227a83c8467b466fd4f4db392da409fbcbe26a65e2",
-  "releaseTag": "v1.0.251",
+  "policySHA256": "35b1b2b83d8b166ceb455fbe0d2fb5a1c9fa024baff262bf429543cf13dfc587",
+  "releaseTag": "v1.0.265",
   "tools": [
     {
       "annotations": {
@@ -16,14 +16,14 @@
       "name": "analytics_query",
       "outputSensitivity": "none",
       "path": "/analytics",
-      "requestSchemaSHA256": "1b2dc8c80caa2e1d9f278e2b55683b6ce3620b0b174e55b405898c2333344206",
+      "requestSchemaSHA256": "0b5ed675ad162bcf9e75d443fc5a2623cdf678efb60e7c5eb7095a1bd6693211",
       "requiredScopes": [
         "pipelines:read"
       ],
       "retrySemantics": "safe",
       "successSchemaSHA256": "14a55add6344f772438112daeb1eb2d29c3989d64851cbb66198690d6440be95",
       "title": "Query analytics",
-      "triggerDescription": "Returns time series for named datasets (datasets[]) such as rowsSyncedByTime, ingestionLag, readerLag, rowLag and flushTime over from/to (RFC3339). Pass pipelineUUID from pipeline_list to scope to one pipeline; it is required for environment-scoped keys. Total lag is readerLag plus ingestionLag at each timestamp. Use for lag or throughput over time. For one per-table lag number and row count, use pipeline_usage."
+      "triggerDescription": "Returns time series for named datasets (datasets, repeated) such as rowsSyncedByTime, ingestionLag, readerLag, rowLag and flushTime over from/to (RFC3339). Pass pipelineUUID from pipeline_list to scope to one pipeline; it is required for environment-scoped keys. Total lag is readerLag plus ingestionLag at each timestamp. Use for lag or throughput over time. For one per-table lag number and row count, use pipeline_usage."
     },
     {
       "annotations": {
@@ -153,7 +153,7 @@
         "connectors:write"
       ],
       "retrySemantics": "unsafe",
-      "successSchemaSHA256": "0e8ddbdf346f5c6da8e9e15812547cb6d0c449f64ed38bfd59c2e55f34b8b72b",
+      "successSchemaSHA256": "cb7031e6c405f12fc977af927ebc167aa39783fc307f4194f027f4c0de55aa35",
       "title": "Create a connector",
       "triggerDescription": "Creates a saved source or destination connector. Pass type, label, and sharedConfig (host, user, password, and type-specific fields). Keep the returned UUID for pipeline_create_from_source. To copy a saved connector in the same environment, pass its uuid with the sharedConfig from connector_detail: masked secrets (********) are filled in from it, so don't ask the user for them."
     },
@@ -197,7 +197,7 @@
         "connectors:read"
       ],
       "retrySemantics": "safe",
-      "successSchemaSHA256": "0e8ddbdf346f5c6da8e9e15812547cb6d0c449f64ed38bfd59c2e55f34b8b72b",
+      "successSchemaSHA256": "cb7031e6c405f12fc977af927ebc167aa39783fc307f4194f027f4c0de55aa35",
       "title": "Get a saved connector",
       "triggerDescription": "Returns a saved connector by uuid from connector_list, not a pipeline uuid or sourceReaderUUID. Includes type, label, and sharedConfig. Sensitive fields may be masked placeholders. With connectors:write, you can ping that connector by passing this payload into unsaved_connector_ping with uuid set so stored secrets unmask."
     },
@@ -395,7 +395,7 @@
         "connectors:read"
       ],
       "retrySemantics": "safe",
-      "successSchemaSHA256": "e75f9ba7f7a24c34017ce44fc8561ebc701b09537819b980689a213ddbc56643",
+      "successSchemaSHA256": "2e8a8e5c941beb261495469f08bcc1b1a3a198bab1b2a7528a50a4a235536c7d",
       "title": "List connectors",
       "triggerDescription": "Lists saved connectors. Defaults to destinations; pass includeSourceConnectors=true for sources. Call this before connector_fetch_databases, connector_fetch_schemas, connector_fetch_tables, or connector_fetch_table_detail \u2014 those tools need a uuid from this list, not a pipeline uuid or sourceReaderUUID from pipeline_list."
     },
@@ -483,7 +483,7 @@
         "encryption_keys:read"
       ],
       "retrySemantics": "safe",
-      "successSchemaSHA256": "109e753364e1add34c73070b3d6700ba6a42d996c6b6682a2a0e4a77c707060c",
+      "successSchemaSHA256": "bd1011e8ba8c2828efd694409359408bf43a05ba2ad411cfb6d25382a0b6a864",
       "title": "List encryption keys",
       "triggerDescription": "Lists the company's encryption keys (uuid, name, description, type, kmsKeyUUID; never key material). A pipeline uses the one in its encryptionKeyUUID (pipeline_detail) to encrypt the columnsToEncrypt in each table's advancedSettings. Use a uuid here for encryption_key_update or _delete."
     },
@@ -505,7 +505,7 @@
         "encryption_keys:write"
       ],
       "retrySemantics": "unsafe",
-      "successSchemaSHA256": "b0d84f062fee3d43d5ed98fb7f3deb3c16933ba2bac246f047620442d8729034",
+      "successSchemaSHA256": "d5c2a936e76836a06998e5eae8daa7e73415677435eff127b2de28f507a9ca26",
       "title": "Update an encryption key",
       "triggerDescription": "Updates the name and description of an existing encryption key. Does not rotate the key material."
     },
@@ -571,7 +571,7 @@
         "kafka_admin_users:delete"
       ],
       "retrySemantics": "safe",
-      "successSchemaSHA256": "d54a17c2c97c39e0f62eb68f2a6570268e4e0b3984416c9712ab241bce4d61a4",
+      "successSchemaSHA256": "caa68c55854144db2c78d3066f010af726bb1e55007cb3f4737ec57b70f657dd",
       "title": "Delete an admin Kafka user",
       "triggerDescription": "Deletes an admin Kafka user on a BYOC cluster. Kafka revokes its access within seconds, so clients using it stop working. userUUID comes from kafka_user_list where accessProfile is admin. Confirm with the user first."
     },
@@ -593,7 +593,7 @@
         "kafka_admin_users:read"
       ],
       "retrySemantics": "safe",
-      "successSchemaSHA256": "5b1d6c44448a3542df9712c10ef6bce91a303509b93eefcddf2b1d6a9f8d9a24",
+      "successSchemaSHA256": "7c2594ef9ebff054ddf3aeb93c0d629418ac07559c0081958144123e70a98dd6",
       "title": "Get an admin Kafka user",
       "triggerDescription": "One admin Kafka user on a BYOC cluster, without its password: its uuid, username, accessProfile (admin), status (pending, active or deleting) and createdAt. consumerGroupPrefix is also returned but doesn't limit an admin user, which can read any group. There is no admin user list: find the userUUID in kafka_user_list where accessProfile is admin."
     },
@@ -637,7 +637,7 @@
         "kafka:read"
       ],
       "retrySemantics": "safe",
-      "successSchemaSHA256": "575b8c5886e61072eb276a9d14ab67da8b0efab55125d5bb55b0483d24180ad1",
+      "successSchemaSHA256": "77cc3ce97e87a54f7b73ce3a3cf5c757bf396d4def182d1bdfc970154c53983b",
       "title": "Get a Kafka cluster",
       "triggerDescription": "Gets one Kafka cluster by the uuid from kafka_cluster_list. For a Managed cluster it also returns the cluster's saved configuration; for a BYOC cluster it matches its kafka_cluster_list entry."
     },
@@ -659,7 +659,7 @@
         "kafka:read"
       ],
       "retrySemantics": "safe",
-      "successSchemaSHA256": "c2c2d3309706290774ed203ee973d93b11eda5d31ecc9fdb9a3a8a3385537983",
+      "successSchemaSHA256": "5c940861aa804c1d8aa7d7dbe1ccd58b202d272919be87d22553b70ce46766d4",
       "title": "List Kafka clusters",
       "triggerDescription": "Start here for any Kafka question: lists the company's Kafka clusters with uuid, name, status and isManaged. Every other kafka_* tool takes that uuid. isManaged decides which tools work: Managed clusters use kafka_managed_user_*, kafka_cluster_rates and kafka_consumer_group_details; BYOC clusters (isManaged false) use kafka_user_*, kafka_admin_user_* and kafka_cluster_settings."
     },
@@ -1121,7 +1121,7 @@
         "kafka_users:delete"
       ],
       "retrySemantics": "safe",
-      "successSchemaSHA256": "d54a17c2c97c39e0f62eb68f2a6570268e4e0b3984416c9712ab241bce4d61a4",
+      "successSchemaSHA256": "caa68c55854144db2c78d3066f010af726bb1e55007cb3f4737ec57b70f657dd",
       "title": "Delete a Kafka user",
       "triggerDescription": "Deletes a producer_consumer Kafka user on a BYOC cluster. Kafka revokes its access within seconds, so clients using it stop working. userUUID comes from kafka_user_list. Confirm with the user first."
     },
@@ -1143,7 +1143,7 @@
         "kafka_users:read"
       ],
       "retrySemantics": "safe",
-      "successSchemaSHA256": "5b1d6c44448a3542df9712c10ef6bce91a303509b93eefcddf2b1d6a9f8d9a24",
+      "successSchemaSHA256": "7c2594ef9ebff054ddf3aeb93c0d629418ac07559c0081958144123e70a98dd6",
       "title": "Get a Kafka user",
       "triggerDescription": "One producer_consumer Kafka user on a BYOC cluster, without its password: its uuid, username, accessProfile, status (pending, active or deleting), createdAt and the consumerGroupPrefix its consumer group IDs must start with. userUUID comes from kafka_user_list. Passwords aren't available through MCP; the user can copy one from the Artie dashboard."
     },
@@ -1165,7 +1165,7 @@
         "kafka_users:read"
       ],
       "retrySemantics": "safe",
-      "successSchemaSHA256": "bdb38b5e05d8804a4e938c1ba7162a3f3c6afe85d335e0993de86ecca49e8fb8",
+      "successSchemaSHA256": "2b2fdf6c6a6f04f2672635499dae6de81723466633f92dd682b2b0173d8269b1",
       "title": "List Kafka users",
       "triggerDescription": "BYOC clusters only; Managed clusters return 400, so use kafka_managed_user_list there. Lists Kafka users of both access profiles, without passwords. accessProfile picks the tools for a user: producer_consumer uses kafka_user_detail and kafka_user_delete, admin uses kafka_admin_user_detail and kafka_admin_user_delete."
     },
@@ -1226,12 +1226,12 @@
       "name": "pipeline_create",
       "outputSensitivity": "none",
       "path": "/pipelines",
-      "requestSchemaSHA256": "3628271d4f960573b762a767219b73c7b28bf80467d509ac7a1a433b46b75f36",
+      "requestSchemaSHA256": "781eb37154c6aa64056698ad94b699e180497e4e6b50c34df6b4c81869d74f30",
       "requiredScopes": [
         "pipelines:write"
       ],
       "retrySemantics": "unsafe",
-      "successSchemaSHA256": "ee84b151659ffe263e55c1c7a7ded3d5728b0271c18e11ede5d54720fbd303b6",
+      "successSchemaSHA256": "503e89507f2d414299571b73977ffbfc2690205f670a84961e13e36d81bc65fb",
       "title": "Create a pipeline on an existing source reader",
       "triggerDescription": "Attaches a new pipeline to an existing sourceReaderUUID. The reader must be unused or already shared (fan-out: one CDC capture, many destinations). To start a new capture from a source connector, use pipeline_create_from_source."
     },
@@ -1253,7 +1253,7 @@
         "pipelines:write"
       ],
       "retrySemantics": "unsafe",
-      "successSchemaSHA256": "ee84b151659ffe263e55c1c7a7ded3d5728b0271c18e11ede5d54720fbd303b6",
+      "successSchemaSHA256": "503e89507f2d414299571b73977ffbfc2690205f670a84961e13e36d81bc65fb",
       "title": "Create a new pipeline from a source",
       "triggerDescription": "Creates a draft pipeline plus a new dedicated (non-shared) source reader. Pass sourceConnectorUUID to reuse a saved source; sourceType alone inserts an empty connector. For Postgres, Cockroach, and Oracle, pass database (from connector_fetch_databases) so the new reader can start. For a second destination on the same capture, use pipeline_create on a shared reader."
     },
@@ -1297,7 +1297,7 @@
         "pipelines:read"
       ],
       "retrySemantics": "safe",
-      "successSchemaSHA256": "ee84b151659ffe263e55c1c7a7ded3d5728b0271c18e11ede5d54720fbd303b6",
+      "successSchemaSHA256": "503e89507f2d414299571b73977ffbfc2690205f670a84961e13e36d81bc65fb",
       "title": "Get pipeline configuration",
       "triggerDescription": "Returns FullPipeline for a uuid from pipeline_list: tables (uuid, name, schema, status), destinationUUID, specificDestCfg, and sourceReaderUUID. Echo this into pipeline_update; do not send pipeline_list. Use for per-table status and backfill table UUIDs. sourceReaderUUID is the uuid for source_reader_detail and source_reader_update, not a connector uuid. This is not lag (pipeline_usage) or error logs (pipeline_error_logs). Omit includeRelatedObjects \u2014 that Dashboard flag wraps connectors and is not this tool's success shape."
     },
@@ -1363,7 +1363,7 @@
         "pipelines:read"
       ],
       "retrySemantics": "safe",
-      "successSchemaSHA256": "8917bca0b9dd01df1acd2e2f73e4e9f8286cd0c923e730086fa7b0612ef8fa9e",
+      "successSchemaSHA256": "73f2efe620b69dbc3a70976c8e00824fb2b80e9d9cf81848ea3fd602f7b960a5",
       "title": "List pipelines",
       "triggerDescription": "Lists pipelines with their uuid, name, status, source and destination IDs, deploy state (hasUndeployedChanges, isDeploying, lastDeployError) and each table's latest backfill stage. It isn't a full configuration and has no table list, so don't send it to pipeline_update; full config, tables and table UUIDs are pipeline_detail. lastDeployError only covers deploys; runtime failures are in pipeline_error_logs. sourceReaderUUID is not a connector id; call connector_list before connector_fetch_table_detail or other connector_fetch_* tools."
     },
@@ -1424,12 +1424,12 @@
       "name": "pipeline_update",
       "outputSensitivity": "none",
       "path": "/pipelines/{uuid}",
-      "requestSchemaSHA256": "60334c1256064becc9ac8979eb342c86896ffe3da970f2289998fbd5b6700275",
+      "requestSchemaSHA256": "5e7a7be7e08681c30fdc1264b88f6af34af948e9af8760b3228c47c696a6860c",
       "requiredScopes": [
         "pipelines:write"
       ],
       "retrySemantics": "unsafe",
-      "successSchemaSHA256": "ee84b151659ffe263e55c1c7a7ded3d5728b0271c18e11ede5d54720fbd303b6",
+      "successSchemaSHA256": "503e89507f2d414299571b73977ffbfc2690205f670a84961e13e36d81bc65fb",
       "title": "Update pipeline",
       "triggerDescription": "Replaces the full pipeline configuration (not a PATCH). Echo the last FullPipeline from pipeline_create_from_source, pipeline_update, or pipeline_detail \u2014 not pipeline_list \u2014 and send destinationUUID and tables together; a destination-only body is rejected and omitting tables deletes all tables."
     },
@@ -1451,9 +1451,31 @@
         "pipelines:write"
       ],
       "retrySemantics": "safe-after-state-check",
-      "successSchemaSHA256": "acdae8f5b534b710d12a22c99c733c92a004d52073c2d83a062ac5fec92e605a",
+      "successSchemaSHA256": "0733da5ba4d01aa376d3a05271d282bd24a8480a172df8036b651d43fdfe9701",
       "title": "Update pipeline status",
       "triggerDescription": "Pauses or resumes an already-deployed pipeline and queues a deploy. status paused stops the pipeline's capture and writes (a shared source reader keeps capturing for its other pipelines); transfer paused stops writing to the destination while the source keeps being read (not allowed for Kafka destinations); running resumes after validating the pipeline and the company's table limit. Returns 409 if the pipeline already has that status. For a first deploy, use pipeline_start."
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "bodilessSuccess": false,
+      "inputSensitivity": "none",
+      "method": "patch",
+      "name": "pipeline_update_tables",
+      "outputSensitivity": "none",
+      "path": "/pipelines/{uuid}/tables",
+      "requestSchemaSHA256": "21f4bf42a8b0e47c0facaf87d249114a6298a20bcefbc286497e36dac7a74103",
+      "requiredScopes": [
+        "pipelines:write"
+      ],
+      "retrySemantics": "safe-after-state-check",
+      "successSchemaSHA256": "503e89507f2d414299571b73977ffbfc2690205f670a84961e13e36d81bc65fb",
+      "title": "Add or change pipeline tables",
+      "triggerDescription": "Adds tables to a pipeline or changes settings of tables it has (status, history mode, individual deployment, advancedSettings). Prefer it over pipeline_update for table edits: tables and fields left out keep their current values, and it can't remove a table. Name an existing table by its uuid from pipeline_detail, or by name and schema; a name and schema that match nothing adds the table as a draft. status only moves between streaming and paused. Returns 409 if the tables changed concurrently: call pipeline_detail and retry. Saves only: call pipeline_start to deploy. Pausing a table or turning on history mode changes replication, so confirm with the user first."
     },
     {
       "annotations": {
@@ -1495,7 +1517,7 @@
         "private_link_connections:write"
       ],
       "retrySemantics": "unsafe",
-      "successSchemaSHA256": "bbadb83e30552d3e5264412614fd530e29e257d2652e4000f72e451443fc7b15",
+      "successSchemaSHA256": "e547f30134c35e1a264fce04c582ac258ce46c93758bd867a1d1541c41667b49",
       "title": "Create a PrivateLink connection",
       "triggerDescription": "Creates a PrivateLink connection: pass vpcServiceName and availabilityZoneIds for an AWS data plane, or privateLinkServiceAlias for an Azure one. Keep the returned UUID; there is no list tool. It returns the connection with status under review: Artie reviews it and creates the endpoint, the service owner may need to accept it (pending acceptance), and dnsEntry, the host connectors use, is set once it's available. Check progress with private_link_connection_detail."
     },
@@ -1539,7 +1561,7 @@
         "private_link_connections:read"
       ],
       "retrySemantics": "safe",
-      "successSchemaSHA256": "bbadb83e30552d3e5264412614fd530e29e257d2652e4000f72e451443fc7b15",
+      "successSchemaSHA256": "e547f30134c35e1a264fce04c582ac258ce46c93758bd867a1d1541c41667b49",
       "title": "Get a PrivateLink connection",
       "triggerDescription": "Returns a PrivateLink connection's status, Private Link target and the Artie endpoint's address (dnsEntry). There is no list tool: the uuid is a connector's privateLinkUUID or snapshotPrivateLinkUUID from connector_list or connector_detail, or the one private_link_connection_create returned."
     },
@@ -1561,7 +1583,7 @@
         "private_link_connections:write"
       ],
       "retrySemantics": "unsafe",
-      "successSchemaSHA256": "bbadb83e30552d3e5264412614fd530e29e257d2652e4000f72e451443fc7b15",
+      "successSchemaSHA256": "e547f30134c35e1a264fce04c582ac258ce46c93758bd867a1d1541c41667b49",
       "title": "Update a PrivateLink connection",
       "triggerDescription": "Updates a PrivateLink connection, validates it against its data plane, and returns it. The data plane and Private Link target (VPC service name and AZs on AWS, privateLinkServiceAlias on Azure) only change while the connection is under review or errored and has no endpoint yet; otherwise the current ones are kept. The uuid is a connector's privateLinkUUID or snapshotPrivateLinkUUID from connector_detail, or the one private_link_connection_create returned."
     },
@@ -1737,7 +1759,7 @@
         "source_readers:read"
       ],
       "retrySemantics": "safe",
-      "successSchemaSHA256": "8a9f5e0b73b36eeabab087e6791dc560eba74616cca1ee6b72754cce355afb82",
+      "successSchemaSHA256": "d48664e4db3a358515f5897806a65861d607a78a48710e3d0da9dc657ee80ed7",
       "title": "Get a source reader",
       "triggerDescription": "Returns a source reader by uuid from pipeline_detail.sourceReaderUUID, not a pipeline uuid or connector uuid. Includes database, tablesConfig, and settings (replicationSlotOverride, publicationNameOverride, heartbeats). Sensitive fields may be present. Echo this into source_reader_update; do not invent a partial body. If pipeline_start 400s that two readers share slot artie, GET this, set settings.replicationSlotOverride to a unique lowercase name (digits and underscores, <=63), POST source_reader_update, then retry start."
     },
@@ -1754,12 +1776,12 @@
       "name": "source_reader_update",
       "outputSensitivity": "restricted-credentials",
       "path": "/source-readers/{uuid}",
-      "requestSchemaSHA256": "18163f8ebee915900a9c493ae59607ea1954a4fcb9c669417bd67c2e82d7beea",
+      "requestSchemaSHA256": "f9c212da9f3e1299d844a68ca570d2912a7365e09eda2e956fec2951caf28943",
       "requiredScopes": [
         "source_readers:write"
       ],
       "retrySemantics": "unsafe",
-      "successSchemaSHA256": "8a9f5e0b73b36eeabab087e6791dc560eba74616cca1ee6b72754cce355afb82",
+      "successSchemaSHA256": "d48664e4db3a358515f5897806a65861d607a78a48710e3d0da9dc657ee80ed7",
       "title": "Update a source reader",
       "triggerDescription": "Applies a SourceReader from source_reader_detail. Echo the last GET and change only the intended fields. Omitting name, database, or connectorUUID blanks them. To fix a duplicate Postgres slot (pipeline_start 400 that two readers share artie), set settings.replicationSlotOverride to a unique lowercase name, then pipeline_start. This is not pipeline_update or connector_update."
     },
