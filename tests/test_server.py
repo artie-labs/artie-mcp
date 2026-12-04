@@ -511,6 +511,18 @@ class TestServer(unittest.TestCase):
             "Artie token exchange failed: bad gateway.", str(ctx.exception)
         )
 
+    def test_exchange_asks_to_reconnect_without_an_error_description(self):
+        auth = self.server._DeviceLinkAuth()
+
+        async def post(*_args, **_kwargs):
+            return httpx.Response(400, json={"error": "authorization_required"})
+
+        with patch.object(auth._client, "post", side_effect=post):
+            with self.assertRaises(RuntimeError) as ctx:
+                asyncio.run(auth._credential(_encode_jwt({"sub": "acct-123"})))
+
+        self.assertIn("Re-authenticate", str(ctx.exception))
+
     def test_exchange_reports_status_for_a_non_json_error(self):
         # A proxy's HTML 502 (or a 404 from a wrong URL) parses to {}.
         auth = self.server._DeviceLinkAuth()

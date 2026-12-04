@@ -127,6 +127,16 @@ _EXCHANGE_EXPIRY_SKEW_SECONDS = 30.0
 # Bounded retry when Dashboard rate-limits minting (RFC 8628 slow_down).
 _SLOW_DOWN_MAX_ATTEMPTS = 5
 _SLOW_DOWN_SECONDS = 5.0
+# OAuth error codes the Dashboard's token exchange returns. The code alone picks
+# the message; error_description is optional detail.
+_OAUTH_ERROR_CODES = (
+    "authorization_required",
+    "invalid_token",
+    "access_denied",
+    "invalid_client",
+    "invalid_request",
+    "unsupported_grant_type",
+)
 _REAUTHENTICATE_HINT = (
     "Re-authenticate the Artie MCP server in your MCP client "
     "(in Claude Code: /mcp, select artie, then re-authenticate)"
@@ -219,7 +229,8 @@ class _DeviceLinkAuth(httpx.Auth):
 
                 # match compares with ==, so a gateway's non-string "error" falls
                 # through to the generic message instead of raising TypeError.
-                description = payload.get("error_description")
+                # Without a description the error code is the only detail there is.
+                description = payload.get("error_description") or payload.get("error")
                 match payload.get("error"):
                     case "authorization_required":
                         # No grant for this connection (none yet, expired or disconnected):
@@ -279,7 +290,8 @@ class _DeviceLinkAuth(httpx.Auth):
             return "pending", body
         if error == "slow_down":
             return "slow_down", body
-        if not body.get("error_description"):
+        # A tuple, not a set: a gateway's non-string "error" must compare, not hash.
+        if error not in _OAUTH_ERROR_CODES:
             # Not an OAuth error: a proxy's HTML 502/504, a 404 from a wrong URL, or a
             # Dashboard 500/503 whose "error" is a message (500s carry a support
             # reference). Only the HTTP status says what broke, so keep it.
