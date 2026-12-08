@@ -1,9 +1,9 @@
 {
   "formatVersion": 1,
-  "policySHA256": "304f85a88f0da4a605f574227a83c8467b466fd4f4db392da409fbcbe26a65e2",
+  "policySHA256": "e1a3aa284d6e57fcad0ea07eec18cf908ddf9972a629e794fa690517b4e7b2a4",
   "release": {
     "asset": "openapi.yaml",
-    "tag": "v1.0.251",
-    "url": "https://github.com/artie-labs/artie-api-spec/releases/download/v1.0.251/openapi.yaml"
+    "tag": "v1.0.281",
+    "url": "https://github.com/artie-labs/artie-api-spec/releases/download/v1.0.281/openapi.yaml"
   }
 }
