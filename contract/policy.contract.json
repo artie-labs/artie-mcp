@@ -1,7 +1,7 @@
 {
   "formatVersion": 2,
-  "policySHA256": "e1a3aa284d6e57fcad0ea07eec18cf908ddf9972a629e794fa690517b4e7b2a4",
-  "releaseTag": "v1.0.281",
+  "policySHA256": "eb673b98bc288f34ae307a81d22cfe80eb9cd9d443cb4bb4ec7d12bd748a0c5c",
+  "releaseTag": "v1.0.293",
   "tools": [
     {
       "annotations": {
@@ -452,28 +452,6 @@
       },
       "bodilessSuccess": false,
       "inputSensitivity": "none",
-      "method": "post",
-      "name": "data_catalog_search",
-      "outputSensitivity": "none",
-      "path": "/data-catalog/search",
-      "requestSchemaSHA256": "31b263f9a23bcf3cb8965681d8f9db5cb863766cc96ade66517988c71df58df1",
-      "requiredScopes": [
-        "data_catalog:read"
-      ],
-      "retrySemantics": "safe",
-      "successSchemaSHA256": "3b6b8868532da58282acb00514e97fd301f0e68294f1e2d4c76233847bfd2875",
-      "title": "Search the data catalog",
-      "triggerDescription": "Searches the metadata Artie has ingested from the company's connectors (in the current environment, if one is set). Returns matches grouped by connector and then by kind, each with the connectorUUID, a score, and the database, schema, or table it found (names only, no rows or columns). Results are capped at about 10 connectors and 10 matches of each kind per connector, so a missing table may simply have been cut off; narrow the query. The catalog can lag the source; for a live list of a connector's tables use connector_fetch_tables. For a table's descriptions, owners and usage, use data_catalog_table_search."
-    },
-    {
-      "annotations": {
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": false,
-        "readOnlyHint": true
-      },
-      "bodilessSuccess": false,
-      "inputSensitivity": "none",
       "method": "get",
       "name": "data_catalog_table_context",
       "outputSensitivity": "none",
@@ -483,7 +461,7 @@
         "data_catalog:read"
       ],
       "retrySemantics": "safe",
-      "successSchemaSHA256": "bd7d9fdf91ea6e8c71133c8f90c7ecb4a1da39784f647f1713a5d75dbb35cf7d",
+      "successSchemaSHA256": "2ef8be9a1d2aa1cee817b6ff1ca590c5b0ece3d62a67129f482195a8e87da2bf",
       "title": "Get a table's context from the data catalog",
       "triggerDescription": "Returns what you need to write correct SQL against one table from data_catalog_table_search: its columns with types, primary keys, descriptions, PII flags and how each is protected, its owner and certification, its most run queries, and the tables queries often join it to with the ON clause they used. Each description says whether someone wrote it in Artie or it's the warehouse's own comment, so treat warehouse comments as unreviewed. Lists are capped at 200 columns, 5 queries and 10 joins. When columnCount says columns were cut, connector_fetch_table_detail lists them all. When available is false, use connector_fetch_table_detail for the columns instead."
     },
@@ -505,7 +483,7 @@
         "data_catalog:read"
       ],
       "retrySemantics": "safe",
-      "successSchemaSHA256": "96061987d09dda45cb38c969b114392bdff46b349c559434d3c24214f7100a7c",
+      "successSchemaSHA256": "735f437f90f36faf53a321725bf439abbb267bb1805ad95414c4c806e3dbf959",
       "title": "Get what a table change can break",
       "triggerDescription": "Returns the tables built from one table from data_catalog_table_search, directly or through others, by Artie pipelines, dbt, or other warehouse queries, nearest first, with each table's owner and certification, plus every downstream owner's email. Use it before changing or dropping a table or one of its columns, to see what breaks and who to tell. Lineage is table level, so a column change lists every table downstream of its table. Lineage comes from Artie's pipelines and the warehouse's query history, so a table built outside both doesn't show. The list is capped at 50 tables, and downstreamCount says when it was cut. When available is false, the company's catalog isn't set up yet, so lineage isn't known."
     },
@@ -551,7 +529,7 @@
       "retrySemantics": "safe",
       "successSchemaSHA256": "26518797043eb26da861d0c018198c9c98d2ad4b938ad60b1cebf74d0f5c275a",
       "title": "Search the data catalog's tables",
-      "triggerDescription": "Finds tables in Artie's data catalog (in the current environment, if one is set) by words in their names, descriptions, glossary terms and column names, best match first. Each result has the names to pass to data_catalog_table_context, its description and where that came from (written in Artie, or the warehouse's own comment), owner, certification, and 30-day query count. Prefer certified tables and avoid deprecated ones. Use this before writing SQL against a warehouse. When available is false, the company's catalog isn't set up yet, so use data_catalog_search instead."
+      "triggerDescription": "Finds tables in Artie's data catalog (in the current environment, if one is set) by words in their names, descriptions, glossary terms and column names, best match first. Each result has the names to pass to data_catalog_table_context, its description and where that came from (written in Artie, or the warehouse's own comment), owner, certification, and 30-day query count. Prefer certified tables and avoid deprecated ones. Use this before writing SQL against a warehouse. When available is false, the company's catalog isn't set up yet, so use connector_fetch_tables instead."
     },
     {
       "annotations": {
@@ -1336,12 +1314,12 @@
       "name": "pipeline_create",
       "outputSensitivity": "none",
       "path": "/pipelines",
-      "requestSchemaSHA256": "4403a43f489c9d6b70a30dcad61d2e936fce84ce1eb069332c8470c5be7c85c1",
+      "requestSchemaSHA256": "78d83298352d42101dd4f27b1b3d07e269f3af1226aa592cc6956e8c1044c5f4",
       "requiredScopes": [
         "pipelines:write"
       ],
       "retrySemantics": "unsafe",
-      "successSchemaSHA256": "00556f4fdc79b686f9e55a87f0ab75c46c1ceb5e0577af4e99d9ccbb12a3e0de",
+      "successSchemaSHA256": "09228c168dbcc841ebb7d354a97c61e63c7d4171d135103bcd23a7da7cc750ea",
       "title": "Create a pipeline on an existing source reader",
       "triggerDescription": "Attaches a new pipeline to an existing sourceReaderUUID. The reader must be unused or already shared (fan-out: one CDC capture, many destinations). To start a new capture from a source connector, use pipeline_create_from_source."
     },
@@ -1363,7 +1341,7 @@
         "pipelines:write"
       ],
       "retrySemantics": "unsafe",
-      "successSchemaSHA256": "00556f4fdc79b686f9e55a87f0ab75c46c1ceb5e0577af4e99d9ccbb12a3e0de",
+      "successSchemaSHA256": "09228c168dbcc841ebb7d354a97c61e63c7d4171d135103bcd23a7da7cc750ea",
       "title": "Create a new pipeline from a source",
       "triggerDescription": "Creates a draft pipeline plus a new dedicated (non-shared) source reader. Pass sourceConnectorUUID to reuse a saved source; sourceType alone inserts an empty connector. For Postgres, Cockroach, and Oracle, pass database (from connector_fetch_databases) so the new reader can start. For a second destination on the same capture, use pipeline_create on a shared reader."
     },
@@ -1407,7 +1385,7 @@
         "pipelines:read"
       ],
       "retrySemantics": "safe",
-      "successSchemaSHA256": "00556f4fdc79b686f9e55a87f0ab75c46c1ceb5e0577af4e99d9ccbb12a3e0de",
+      "successSchemaSHA256": "09228c168dbcc841ebb7d354a97c61e63c7d4171d135103bcd23a7da7cc750ea",
       "title": "Get pipeline configuration",
       "triggerDescription": "Returns FullPipeline for a uuid from pipeline_list: tables (uuid, name, schema, status), destinationUUID, specificDestCfg, and sourceReaderUUID. Echo this into pipeline_update; do not send pipeline_list. Use for per-table status and backfill table UUIDs. sourceReaderUUID is the uuid for source_reader_detail and source_reader_update, not a connector uuid. This is not lag (pipeline_usage) or error logs (pipeline_error_logs). Omit includeRelatedObjects \u2014 that Dashboard flag wraps connectors and is not this tool's success shape."
     },
@@ -1446,14 +1424,14 @@
       "name": "pipeline_error_logs",
       "outputSensitivity": "none",
       "path": "/pipelines/{uuid}/error-logs",
-      "requestSchemaSHA256": "875ea54612c84cfea8df5acaec80bd44a58c6aedc76c9060eecb500c12914ba5",
+      "requestSchemaSHA256": "2e12084dc6bc28e661cd3ccf4135d3f0b55988756ffae7d8082f0c327bcdb058",
       "requiredScopes": [
         "pipelines:read"
       ],
       "retrySemantics": "safe",
       "successSchemaSHA256": "8f53321082037eaf2548075045b9b24763c8225f827b624e461e51887ba4e743",
       "title": "List pipeline error logs",
-      "triggerDescription": "Returns recent error logs for a saved pipeline (message, errorDetail, table/schema, timestamps). Pass the pipeline uuid from pipeline_list. Use when the user asks why a pipeline failed or is unhealthy. This is not lag (pipeline_usage), per-table status (pipeline_detail), or replication slot size."
+      "triggerDescription": "Returns recent error logs for a saved pipeline (message, errorDetail, table/schema, timestamps), newest first (default 100, max 500 via limit). Pass the pipeline uuid from pipeline_list. Use when the user asks why a pipeline failed or is unhealthy. This is not lag (pipeline_usage), per-table status (pipeline_detail), or replication slot size."
     },
     {
       "annotations": {
@@ -1473,7 +1451,7 @@
         "pipelines:read"
       ],
       "retrySemantics": "safe",
-      "successSchemaSHA256": "c469e61c465e161629b2625e20eab6e1c33aded3c687c6f1e2ffe077dc655e2a",
+      "successSchemaSHA256": "68a7c1a383acefebc0cd9bbd55ea9b8d03bde32b2b15c0b7a491264044f89e72",
       "title": "List pipelines",
       "triggerDescription": "Lists pipelines with their uuid, name, status, source and destination IDs, deploy state (hasUndeployedChanges, isDeploying, lastDeployError) and each table's latest backfill stage. It isn't a full configuration and has no table list, so don't send it to pipeline_update; full config, tables and table UUIDs are pipeline_detail. lastDeployError only covers deploys; runtime failures are in pipeline_error_logs. sourceReaderUUID is not a connector id; call connector_list before connector_fetch_table_detail or other connector_fetch_* tools."
     },
@@ -1534,12 +1512,12 @@
       "name": "pipeline_update",
       "outputSensitivity": "none",
       "path": "/pipelines/{uuid}",
-      "requestSchemaSHA256": "0206a44b221d2aae81dfd731971e77de2310e02024c4c34aac28d34cb61187fb",
+      "requestSchemaSHA256": "78cc18c709f30cc19dee8b80a557cf8120d30f5e6e291a41a7e53acca0dea0c9",
       "requiredScopes": [
         "pipelines:write"
       ],
       "retrySemantics": "unsafe",
-      "successSchemaSHA256": "00556f4fdc79b686f9e55a87f0ab75c46c1ceb5e0577af4e99d9ccbb12a3e0de",
+      "successSchemaSHA256": "09228c168dbcc841ebb7d354a97c61e63c7d4171d135103bcd23a7da7cc750ea",
       "title": "Update pipeline",
       "triggerDescription": "Replaces the full pipeline configuration (not a PATCH). Echo the last FullPipeline from pipeline_create_from_source, pipeline_update, or pipeline_detail \u2014 not pipeline_list \u2014 and send destinationUUID and tables together; a destination-only body is rejected and omitting tables deletes all tables."
     },
@@ -1561,7 +1539,7 @@
         "pipelines:write"
       ],
       "retrySemantics": "safe-after-state-check",
-      "successSchemaSHA256": "546422c2cdef614f51490ad6d554e2098c51164fc2eb0cd1a2612801caf0b562",
+      "successSchemaSHA256": "d918aa8db26f00874eafd2fa306a4a698df4c294674d3ad7cf29f0dddaa34bf8",
       "title": "Update pipeline status",
       "triggerDescription": "Pauses or resumes an already-deployed pipeline and queues a deploy. status paused stops the pipeline's capture and writes (a shared source reader keeps capturing for its other pipelines); transfer paused stops writing to the destination while the source keeps being read (not allowed for Kafka destinations); running resumes after validating the pipeline and the company's table limit. Returns 409 if the pipeline already has that status. For a first deploy, use pipeline_start."
     },
@@ -1578,12 +1556,12 @@
       "name": "pipeline_update_tables",
       "outputSensitivity": "none",
       "path": "/pipelines/{uuid}/tables",
-      "requestSchemaSHA256": "9ba2d7aca53f26ec0619897d60bf75ae3b341f5467b056c5ad3f0434af11407b",
+      "requestSchemaSHA256": "7744f4d15cbba3e970f3f5fed6f4e320b1a60a6d7d97fe652db4a59285a40c7c",
       "requiredScopes": [
         "pipelines:write"
       ],
       "retrySemantics": "safe-after-state-check",
-      "successSchemaSHA256": "00556f4fdc79b686f9e55a87f0ab75c46c1ceb5e0577af4e99d9ccbb12a3e0de",
+      "successSchemaSHA256": "09228c168dbcc841ebb7d354a97c61e63c7d4171d135103bcd23a7da7cc750ea",
       "title": "Add or change pipeline tables",
       "triggerDescription": "Adds tables to a pipeline or changes settings of tables it has (status, history mode, individual deployment, advancedSettings). Prefer it over pipeline_update for table edits: tables and fields left out keep their current values, and it can't remove a table. Name an existing table by its uuid from pipeline_detail, or by name and schema; a name and schema that match nothing adds the table as a draft. status only moves between streaming and paused. Returns 409 if the tables changed concurrently: call pipeline_detail and retry. Saves only: call pipeline_start to deploy. Pausing a table or turning on history mode changes replication, so confirm with the user first."
     },
@@ -1869,7 +1847,7 @@
         "source_readers:read"
       ],
       "retrySemantics": "safe",
-      "successSchemaSHA256": "39865854da68c5997b2d4d7a8dd65b645e335fb3f519ca50b52c3b58c8fa7b75",
+      "successSchemaSHA256": "2eae0a1a6f6b282309b5962d8f1656e0eb4b2708ef2aa989a606d376e25859e8",
       "title": "Get a source reader",
       "triggerDescription": "Returns a source reader by uuid from pipeline_detail.sourceReaderUUID, not a pipeline uuid or connector uuid. Includes database, tablesConfig, and settings (replicationSlotOverride, publicationNameOverride, heartbeats). Sensitive fields may be present. Echo this into source_reader_update; do not invent a partial body. If pipeline_start 400s that two readers share slot artie, GET this, set settings.replicationSlotOverride to a unique lowercase name (digits and underscores, <=63), POST source_reader_update, then retry start."
     },
@@ -1886,12 +1864,12 @@
       "name": "source_reader_update",
       "outputSensitivity": "restricted-credentials",
       "path": "/source-readers/{uuid}",
-      "requestSchemaSHA256": "8166cad99b4ed338ce04654f4aa85aa4395d72bb94f520ff41037520269f052c",
+      "requestSchemaSHA256": "cfe7c4e6fecb6318e3183a9dd1371db4fa3ee8480aefc8586bab6eee9187d941",
       "requiredScopes": [
         "source_readers:write"
       ],
       "retrySemantics": "unsafe",
-      "successSchemaSHA256": "39865854da68c5997b2d4d7a8dd65b645e335fb3f519ca50b52c3b58c8fa7b75",
+      "successSchemaSHA256": "2eae0a1a6f6b282309b5962d8f1656e0eb4b2708ef2aa989a606d376e25859e8",
       "title": "Update a source reader",
       "triggerDescription": "Applies a SourceReader from source_reader_detail. Echo the last GET and change only the intended fields. Omitting name, database, or connectorUUID blanks them. To fix a duplicate Postgres slot (pipeline_start 400 that two readers share artie), set settings.replicationSlotOverride to a unique lowercase name, then pipeline_start. This is not pipeline_update or connector_update."
     },
