@@ -11,9 +11,10 @@ If `source_reader_detail` or `source_reader_update` is missing from `tools/list`
 Otherwise:
 
 1. `source_reader_detail` with path `uuid` = the pipeline's `sourceReaderUUID` (not a connector uuid).
-2. `connector_fetch_postgres_replication_slots` on the reader's `connectorUUID` (with `databaseName` = the reader's `database`) to see the slot names already on the server. Set `settings.replicationSlotOverride` to a unique lowercase name (digits/underscores, ≤63) that is not in that list. The list misses slots other Artie readers on the same host reserve but haven't created yet (drafts too), so pick a name specific to this pipeline. Do not drop the other reader's slot.
-3. `source_reader_update` with that same path `uuid` and the echoed reader as the body (not wrapped in `pipeline`). Omitting `name`, `database`, or `connectorUUID` blanks them.
-4. Call `pipeline_start` again.
+2. `connector_fetch_postgres_replication_slots` on the reader's `connectorUUID` (with `databaseName` = the reader's `database`) to see the slot names already on the server. Pick a unique lowercase name (digits/underscores, ≤63) that is not in that list. The list misses slots other Artie readers on the same host reserve but haven't created yet (drafts too), so pick a name specific to this pipeline. Do not drop the other reader's slot.
+3. Show only the reader's `name`, its current slot name (`artie` if there is no override) and the new one, and wait for confirm. Never echo the `source_reader_detail` output; it can hold credentials.
+4. Call `source_reader_detail` again, then `source_reader_update` with that same path `uuid` and the fresh reader as the body (not wrapped in `pipeline`), changing only `settings.replicationSlotOverride`. Omitting `name`, `database`, or `connectorUUID` blanks them.
+5. Call `pipeline_start` again.
 
 ## WAL level
 
