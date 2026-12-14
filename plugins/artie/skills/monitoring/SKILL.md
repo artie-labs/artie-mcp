@@ -28,7 +28,7 @@ Resolve the pipeline with `pipeline_list`, matching `name` or `uuid` — never g
 | Overall health? | `pipeline_detail` → `analytics_query` → `pipeline_usage` → `pipeline_error_logs` |
 | Source table columns? | `connector_fetch_table_detail` on a **connector** UUID |
 
-Reads in scope: the tools above, plus `connector_list`, `source_reader_detail`, `connector_fetch_postgres_settings`, `connector_fetch_postgres_replication_slots` and `data_catalog_search`. Nothing else.
+Reads in scope: the tools above, plus `connector_list`, `source_reader_detail`, `connector_fetch_postgres_settings`, `connector_fetch_postgres_replication_slots` and `data_catalog_table_search`. Nothing else.
 
 ## Lag
 
