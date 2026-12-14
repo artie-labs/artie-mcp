@@ -54,7 +54,7 @@ Get `connectorUUID` and `database` as in step 2 above, then `connector_fetch_pos
 - `retainedWALBytes` is the WAL the slot holds on the source. Report it in GB.
 - `walStatus` is Postgres's `wal_status`: `unreserved` means the slot is about to lose WAL it needs; `lost` means it can no longer be used. On Postgres 12 and older it is always `N/A`.
 - The reader's slot is missing if no entry's `name` matches (see step 3).
-- `connector_fetch_postgres_settings` `max_slot_wal_keep_size` caps retained WAL (`-1` = no cap). Read its `unit` (usually MB) and convert before comparing it with `retainedWALBytes`. It doesn't exist on Postgres 12 and older.
+- `connector_fetch_postgres_settings` `max_slot_wal_keep_size` caps retained WAL. `-1` means no cap, so don't compare it. Otherwise read its `unit` (usually MB) and convert before comparing it with `retainedWALBytes`. It doesn't exist on Postgres 12 and older.
 - Settings are changed on the database, not through Artie. Dropping a slot is a change — hand it back.
 
 ## Gotchas
