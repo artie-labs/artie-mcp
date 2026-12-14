@@ -433,31 +433,130 @@ class TestServer(unittest.TestCase):
             "Bearer linked-artie-token", requests[0].headers["Authorization"]
         )
 
-    def test_credential_bootstraps_link_when_no_grant(self):
+    def test_credential_asks_to_reconnect_when_no_grant(self):
         auth = self.server._DeviceLinkAuth()
-        pending = self.server._PendingLink(
-            user_code="K7QM-3PXR",
-            verification_uri="https://dash.artie.com/mcp/link",
-        )
 
         async def exchange(_token: str):
             return "error", {"error": "authorization_required"}
 
-        async def device_authorize(_token: str):
-            return pending
+        with patch.object(auth, "_exchange", side_effect=exchange):
+            with self.assertRaises(RuntimeError) as ctx:
+                asyncio.run(auth._credential(_encode_jwt({"sub": "acct-123"})))
+
+        self.assertIn("Re-authenticate", str(ctx.exception))
+
+    def test_credential_passes_through_denials_it_cannot_fix(self):
+        auth = self.server._DeviceLinkAuth()
+
+        async def exchange(_token: str):
+            return "error", {
+                "error": "invalid_client",
+                "error_description": "the MCP client must register via CIMD or DCR",
+            }
+
+        with patch.object(auth, "_exchange", side_effect=exchange):
+            with self.assertRaises(RuntimeError) as ctx:
+                asyncio.run(auth._credential(_encode_jwt({"sub": "acct-123"})))
+
+        self.assertIn("must register via CIMD or DCR", str(ctx.exception))
+        self.assertNotIn("Re-authenticate", str(ctx.exception))
+
+    def test_credential_asks_to_reauthenticate_on_access_denied(self):
+        auth = self.server._DeviceLinkAuth()
+
+        async def exchange(_token: str):
+            return "error", {
+                "error": "access_denied",
+                "error_description": "account is not a member of the granted company",
+            }
+
+        with patch.object(auth, "_exchange", side_effect=exchange):
+            with self.assertRaises(RuntimeError) as ctx:
+                asyncio.run(auth._credential(_encode_jwt({"sub": "acct-123"})))
+
+        self.assertIn("not a member of the granted company", str(ctx.exception))
+        self.assertIn("Re-authenticate", str(ctx.exception))
+
+    def test_credential_asks_to_reconnect_on_invalid_token(self):
+        auth = self.server._DeviceLinkAuth()
+
+        async def exchange(_token: str):
+            return "error", {
+                "error": "invalid_token",
+                "error_description": "subject token verification failed",
+            }
 
         with (
             patch.object(auth, "_exchange", side_effect=exchange),
-            patch.object(
-                auth, "_device_authorize", side_effect=device_authorize
-            ) as device_authorize_mock,
+            self.assertLogs(self.server.logger, level="WARNING") as logs,
         ):
             with self.assertRaises(RuntimeError) as ctx:
                 asyncio.run(auth._credential(_encode_jwt({"sub": "acct-123"})))
 
-        device_authorize_mock.assert_awaited_once()
-        self.assertIn("K7QM-3PXR", str(ctx.exception))
-        self.assertIn("https://dash.artie.com/mcp/link", str(ctx.exception))
+        self.assertIn("subject token verification failed", logs.output[0])
+        self.assertIn("subject token verification failed", str(ctx.exception))
+        self.assertIn("Re-authenticate", str(ctx.exception))
+
+    def test_credential_ignores_a_non_string_error(self):
+        auth = self.server._DeviceLinkAuth()
+
+        async def exchange(_token: str):
+            return "error", {"error": {"code": 1}, "error_description": "bad gateway"}
+
+        with patch.object(auth, "_exchange", side_effect=exchange):
+            with self.assertRaises(RuntimeError) as ctx:
+                asyncio.run(auth._credential(_encode_jwt({"sub": "acct-123"})))
+
+        self.assertEqual(
+            "Artie token exchange failed: bad gateway.", str(ctx.exception)
+        )
+
+    def test_exchange_asks_to_reconnect_without_an_error_description(self):
+        auth = self.server._DeviceLinkAuth()
+
+        async def post(*_args, **_kwargs):
+            return httpx.Response(400, json={"error": "authorization_required"})
+
+        with patch.object(auth._client, "post", side_effect=post):
+            with self.assertRaises(RuntimeError) as ctx:
+                asyncio.run(auth._credential(_encode_jwt({"sub": "acct-123"})))
+
+        self.assertIn("Re-authenticate", str(ctx.exception))
+
+    def test_exchange_reports_status_for_a_non_json_error(self):
+        # A proxy's HTML 502 (or a 404 from a wrong URL) parses to {}.
+        auth = self.server._DeviceLinkAuth()
+
+        async def post(*_args, **_kwargs):
+            return httpx.Response(502, text="<html>Bad Gateway</html>")
+
+        with (
+            patch.object(auth._client, "post", side_effect=post),
+            self.assertLogs(self.server.logger, level="WARNING") as logs,
+        ):
+            with self.assertRaises(RuntimeError) as ctx:
+                asyncio.run(auth._exchange(_encode_jwt({"sub": "acct-123"})))
+
+        self.assertIn("HTTP 502", str(ctx.exception))
+        self.assertIn("502", logs.output[0])
+
+    def test_exchange_keeps_the_support_reference_from_server_errors(self):
+        auth = self.server._DeviceLinkAuth()
+
+        async def post(*_args, **_kwargs):
+            return httpx.Response(
+                500, json={"error": "Something went wrong; reference abc123."}
+            )
+
+        with (
+            patch.object(auth._client, "post", side_effect=post),
+            self.assertLogs(self.server.logger, level="WARNING"),
+        ):
+            with self.assertRaises(RuntimeError) as ctx:
+                asyncio.run(auth._exchange(_encode_jwt({"sub": "acct-123"})))
+
+        self.assertIn("HTTP 500", str(ctx.exception))
+        self.assertIn("reference abc123", str(ctx.exception))
 
     def test_credential_exchanges_approved_grant(self):
         auth = self.server._DeviceLinkAuth()
@@ -485,16 +584,11 @@ class TestServer(unittest.TestCase):
                 "verification_uri": "https://dash.artie.com/mcp/link",
             }
 
-        # The user_code comes from the exchange response, so no separate device
-        # authorization call is needed to surface it.
-        with (
-            patch.object(auth, "_exchange", side_effect=exchange),
-            patch.object(auth, "_device_authorize") as device_authorize_mock,
-        ):
+        # The user_code comes from the exchange response.
+        with patch.object(auth, "_exchange", side_effect=exchange):
             with self.assertRaises(RuntimeError) as ctx:
                 asyncio.run(auth._credential(token))
 
-        device_authorize_mock.assert_not_called()
         self.assertIn("K7QM-3PXR", str(ctx.exception))
         self.assertIn("https://dash.artie.com/mcp/link", str(ctx.exception))
 
@@ -530,7 +624,6 @@ class TestServer(unittest.TestCase):
 
         with (
             patch.object(auth, "_exchange", side_effect=exchange) as exchange_mock,
-            patch.object(auth, "_device_authorize") as device_authorize_mock,
             patch.object(
                 self.server.asyncio, "sleep", new_callable=AsyncMock
             ) as sleep_mock,
@@ -540,9 +633,8 @@ class TestServer(unittest.TestCase):
         self.assertEqual("amcp_credential", credential)
         self.assertEqual(2, exchange_mock.await_count)
         sleep_mock.assert_awaited_once_with(self.server._SLOW_DOWN_SECONDS)
-        device_authorize_mock.assert_not_called()
 
-    def test_credential_slow_down_does_not_bootstrap_device_auth(self):
+    def test_credential_slow_down_gives_up_after_max_attempts(self):
         auth = self.server._DeviceLinkAuth()
         token = _encode_jwt({"sub": "acct-123"})
 
@@ -551,14 +643,12 @@ class TestServer(unittest.TestCase):
 
         with (
             patch.object(auth, "_exchange", side_effect=exchange) as exchange_mock,
-            patch.object(auth, "_device_authorize") as device_authorize_mock,
             patch.object(self.server.asyncio, "sleep", new_callable=AsyncMock),
         ):
             with self.assertRaisesRegex(RuntimeError, "rate-limited"):
                 asyncio.run(auth._credential(token))
 
         self.assertEqual(self.server._SLOW_DOWN_MAX_ATTEMPTS, exchange_mock.await_count)
-        device_authorize_mock.assert_not_called()
 
     def test_token_key_hashes_full_bearer(self):
         token_a = _encode_jwt(

@@ -115,10 +115,6 @@ _ARTIE_API_BASE_URL = os.getenv("ARTIE_API_BASE_URL", "https://api.artie.com").r
 _ARTIE_TOKEN_EXCHANGE_URL = os.getenv(
     "ARTIE_TOKEN_EXCHANGE_URL", f"{_ARTIE_API_BASE_URL}/oauth/token"
 )
-_ARTIE_DEVICE_AUTHORIZATION_URL = os.getenv(
-    "ARTIE_DEVICE_AUTHORIZATION_URL",
-    f"{_ARTIE_API_BASE_URL}/oauth/device_authorization",
-)
 # Local testing against a self-signed Dashboard only.
 _ARTIE_API_VERIFY_TLS = (
     os.getenv("ARTIE_API_INSECURE_SKIP_VERIFY", "").lower() != "true"
@@ -131,6 +127,20 @@ _EXCHANGE_EXPIRY_SKEW_SECONDS = 30.0
 # Bounded retry when Dashboard rate-limits minting (RFC 8628 slow_down).
 _SLOW_DOWN_MAX_ATTEMPTS = 5
 _SLOW_DOWN_SECONDS = 5.0
+# OAuth error codes the Dashboard's token exchange returns. The code alone picks
+# the message; error_description is optional detail.
+_OAUTH_ERROR_CODES = (
+    "authorization_required",
+    "invalid_token",
+    "access_denied",
+    "invalid_client",
+    "invalid_request",
+    "unsupported_grant_type",
+)
+_REAUTHENTICATE_HINT = (
+    "Re-authenticate the Artie MCP server in your MCP client "
+    "(in Claude Code: /mcp, select artie, then re-authenticate)"
+)
 
 
 @dataclass
@@ -147,8 +157,8 @@ class _DeviceLinkAuth(httpx.Auth):
     scopes). Exchange is stateless: every request trades the live WorkOS token
     for a fresh credential, so no long-lived token is held and any replica can
     serve any request. Pending grants surface authorization_pending + user_code;
-    missing grants bootstrap via device authorization. Non-JWT bearers are
-    rejected; Artie API keys are not accepted.
+    a missing grant asks the user to re-authenticate, since access is picked
+    during sign-in. Non-JWT bearers are rejected; Artie API keys are not accepted.
 
     Cache and single-flight locks are keyed by a hash of the full bearer token
     so distinct OAuth clients (and refreshed tokens) never share credentials,
@@ -217,10 +227,41 @@ class _DeviceLinkAuth(httpx.Auth):
                     await asyncio.sleep(_SLOW_DOWN_SECONDS)
                     continue
 
-                # No usable grant (none, denied, expired, or new session): bootstrap.
-                raise _authorization_required(
-                    await self._device_authorize(workos_token)
-                )
+                # match compares with ==, so a gateway's non-string "error" falls
+                # through to the generic message instead of raising TypeError.
+                # Without a description the error code is the only detail there is.
+                description = payload.get("error_description") or payload.get("error")
+                match payload.get("error"):
+                    case "authorization_required":
+                        # No grant for this connection (none yet, expired or disconnected):
+                        # access is picked during sign-in, so only signing in again fixes it.
+                        raise RuntimeError(
+                            "No Artie access is set up for this connection. "
+                            f"{_REAUTHENTICATE_HINT} and choose the environment and "
+                            "scopes in the browser."
+                        )
+                    case "invalid_token":
+                        # Usually an expired sign-in or grant, which signing in again fixes.
+                        # A verifier or AuthKit issuer/audience mismatch looks the same and
+                        # signing in again can't fix it, so log it for operators.
+                        logger.warning(
+                            "Artie token exchange rejected the WorkOS token: %s",
+                            description,
+                        )
+                        raise RuntimeError(
+                            f"Artie couldn't accept this connection's sign-in ({description}). "
+                            f"{_REAUTHENTICATE_HINT}. If it keeps failing, contact Artie support."
+                        )
+                    case "access_denied":
+                        # Access removed, role changed or environment gone: signing in
+                        # again lets the user choose different access.
+                        raise RuntimeError(
+                            f"Artie token exchange failed: {description}. "
+                            f"{_REAUTHENTICATE_HINT} to choose different access."
+                        )
+                # invalid_client, invalid_request, unsupported_grant_type: signing in
+                # again can't fix these, so pass the Dashboard's reason through.
+                raise RuntimeError(f"Artie token exchange failed: {description}.")
 
     def _store_credential(self, key: str, payload: dict[str, Any]) -> str:
         access_token = payload.get("access_token")
@@ -249,36 +290,24 @@ class _DeviceLinkAuth(httpx.Auth):
             return "pending", body
         if error == "slow_down":
             return "slow_down", body
-        logger.info(
-            "Artie token exchange not ready (%s): %s",
-            response.status_code,
-            error or response.text,
-        )
-        return "error", body
-
-    async def _device_authorize(self, workos_token: str) -> _PendingLink:
-        response = await self._client.post(
-            _ARTIE_DEVICE_AUTHORIZATION_URL,
-            data={
-                "subject_token": workos_token,
-                "subject_token_type": _ACCESS_TOKEN_TYPE,
-            },
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
-        )
-        if response.status_code != 200:
+        # A tuple, not a set: a gateway's non-string "error" must compare, not hash.
+        if error not in _OAUTH_ERROR_CODES:
+            # Not an OAuth error: a proxy's HTML 502/504, a 404 from a wrong URL, or a
+            # Dashboard 500/503 whose "error" is a message (500s carry a support
+            # reference). Only the HTTP status says what broke, so keep it.
             logger.warning(
-                "Artie device authorization failed (%s): %s",
+                "Artie token exchange failed (%s): %s",
                 response.status_code,
                 response.text,
             )
             raise RuntimeError(
-                f"Artie device authorization failed ({response.status_code})"
+                f"Artie token exchange failed (HTTP {response.status_code}); "
+                "try this command again shortly." + (f" ({error})" if error else "")
             )
-        payload = response.json()
-        return _PendingLink(
-            user_code=payload.get("user_code", ""),
-            verification_uri=payload.get("verification_uri", ""),
+        logger.info(
+            "Artie token exchange not ready (%s): %s", response.status_code, error
         )
+        return "error", body
 
     def _bearer_token(self) -> str:
         # get_access_token() is reliable for Streamable HTTP; header is fallback.
