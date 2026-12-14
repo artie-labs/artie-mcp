@@ -21,7 +21,7 @@ Copy this checklist and mark steps as you go. Stop at a failed gate. Do not skip
 
 - [ ] Step 1: Acquire a source connector. Call `connector_list` with `includeSourceConnectors=true`. If they named one, match `label` / `uuid` and do not re-ask. If none, ask: saved source, or create one now?
 - [ ] Step 2: Ping the source with `unsaved_connector_ping`. Stop if ping fails.
-  - Saved Postgres, Cockroach, Oracle, or MySQL source: skip the ping and run step 7's catalog fetch now, before any destination is created — it reaches the same host. Keep the result for step 7.
+  - Saved Postgres, Cockroach, Oracle, or MySQL source: skip the ping and run step 7's catalog fetch now, before any destination is created — it reaches the same host. If it fails with a connection or auth error, stop here as step 7 says. Keep the result for step 7.
   - Any other saved source: ping it. Call `connector_detail`, pass that body into `unsaved_connector_ping` with its `uuid`, and add `connectionRole=source`.
   - New: Ask for type, label, host, port, user, password, and type-specific fields. Confirm. `sharedConfig` is the inner config (`host`, `port`, `user`, `password` for Postgres). `defaultDatabase` is a **top-level** field, not inside `sharedConfig`. Do not send `uuid`. Add `connectionRole=source`.
 - [ ] Step 3: Create the source if it is new. Call `connector_create` with type, label, `sharedConfig`, and `defaultDatabase` from the ping. Drop `uuid` and `connectionRole` (`connectionRole` is ping-only). Keep the returned UUID. Skip if it was already saved.
@@ -50,7 +50,8 @@ Copy this checklist and mark steps as you go. Stop at a failed gate. Do not skip
 - Do not echo the password. Do not call `unsaved_connector_fetch_*` — fetch after the connector is saved.
 - If `connector_create` or `unsaved_connector_ping` is missing from `tools/list`, or ping returns 403 (it needs the `connectors:write` scope):
   - New connector: send them to the [Artie Dashboard](https://app.artie.com) to save it, then resume.
-  - Saved connector: don't block on the ping. A warehouse destination still gets a live check from step 10's catalog fetch. Otherwise (an S3/GCS destination, or a source with no catalog fetch before the draft), say the connector couldn't be checked and continue only if they agree.
+  - Saved source with no catalog fetch in step 2 (nothing reads it until after the draft), or saved S3/GCS destination (nothing reads it at all): say the connector couldn't be checked and continue only if they agree, whatever the other connector is.
+  - Any other saved destination: don't block on the ping. Step 10's catalog fetch is a live check.
 
 ### Catalog
 
