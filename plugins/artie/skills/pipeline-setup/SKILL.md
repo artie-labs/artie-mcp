@@ -51,7 +51,7 @@ Copy this checklist and mark steps as you go. Stop at a failed gate. Do not skip
 - If `connector_create` or `unsaved_connector_ping` is missing from `tools/list`, or ping returns 403 (it needs the `connectors:write` scope):
   - New connector: send them to the [Artie Dashboard](https://app.artie.com) to save it, then resume.
   - Saved source with no catalog fetch in step 2, or saved S3, GCS, Delta Lake, Kafka, Kinesis or Redis destination: nothing else checks it before the draft. Say the connector couldn't be checked and continue only if they agree, whatever the other connector is.
-  - Saved warehouse or database destination: don't block on the ping. Step 10's catalog fetch is a live check. If every fetch there says it isn't supported, nothing connected: ask as above.
+  - Any other saved destination (a warehouse, a database or Iceberg): don't block on the ping. Step 10's catalog fetch is a live check. If every fetch there says it isn't supported, nothing connected: say so and continue only if they agree. If they don't, stop and leave the draft.
 
 ### Catalog
 
