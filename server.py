@@ -217,10 +217,31 @@ class _DeviceLinkAuth(httpx.Auth):
                     await asyncio.sleep(_SLOW_DOWN_SECONDS)
                     continue
 
-                # No usable grant (none, denied, expired, or new session): bootstrap.
-                raise _authorization_required(
-                    await self._device_authorize(workos_token)
-                )
+                if status == "reauth":
+                    raise _reauthentication_required(payload)
+
+                if status == "unavailable":
+                    raise RuntimeError(
+                        "Artie token exchange is temporarily unavailable; try this command again shortly."
+                    )
+
+                if status == "rejected":
+                    raise RuntimeError(
+                        "Artie token exchange was rejected; reconnect Artie in your app and try again."
+                    )
+
+                # No usable grant (authorization_required or access_denied): bootstrap.
+                try:
+                    pending = await self._device_authorize(workos_token)
+                except _SignedSelectionDeviceAuthError as err:
+                    if payload.get("error") == "access_denied":
+                        raise RuntimeError(
+                            "Artie denied access for the selected workspace or "
+                            "permissions. Reconnect Artie in your app to sign in "
+                            "and choose permissions again."
+                        ) from err
+                    raise
+                raise _authorization_required(pending)
 
     def _store_credential(self, key: str, payload: dict[str, Any]) -> str:
         access_token = payload.get("access_token")
@@ -244,17 +265,38 @@ class _DeviceLinkAuth(httpx.Auth):
             return "ok", response.json()
 
         body = _safe_json(response)
-        error = body.get("error", "")
+        error = _oauth_error_code(body)
+        if response.status_code >= 500:
+            logger.warning(
+                "Artie token exchange unavailable (%s): %s",
+                response.status_code,
+                error or response.reason_phrase,
+            )
+            return "unavailable", body
         if error == "authorization_pending":
             return "pending", body
         if error == "slow_down":
             return "slow_down", body
-        logger.info(
-            "Artie token exchange not ready (%s): %s",
+        if error in ("invalid_token", "invalid_client") or response.status_code == 401:
+            logger.info(
+                "Artie token exchange rejected (%s): %s",
+                response.status_code,
+                error or response.reason_phrase,
+            )
+            return "reauth", body
+        if error in ("authorization_required", "access_denied"):
+            logger.info(
+                "Artie token exchange not ready (%s): %s",
+                response.status_code,
+                error,
+            )
+            return "error", body
+        logger.warning(
+            "Artie token exchange rejected (%s): %s",
             response.status_code,
-            error or response.text,
+            error or response.reason_phrase,
         )
-        return "error", body
+        return "rejected", body
 
     async def _device_authorize(self, workos_token: str) -> _PendingLink:
         response = await self._client.post(
@@ -266,10 +308,54 @@ class _DeviceLinkAuth(httpx.Auth):
             headers={"Content-Type": "application/x-www-form-urlencoded"},
         )
         if response.status_code != 200:
+            body = _safe_json(response)
+            error = _oauth_error_code(body)
+            if response.status_code >= 500:
+                logger.warning(
+                    "Artie device authorization unavailable (%s): %s",
+                    response.status_code,
+                    error or response.reason_phrase,
+                )
+                raise RuntimeError(
+                    "Artie authorization is temporarily unavailable; try this command again shortly."
+                )
+            if error == "slow_down":
+                logger.info(
+                    "Artie device authorization rate-limited (%s): %s",
+                    response.status_code,
+                    error,
+                )
+                raise RuntimeError(
+                    "Artie authorization is rate-limited; try this command again shortly."
+                )
+            if (
+                error in ("invalid_token", "invalid_client")
+                or response.status_code == 401
+            ):
+                logger.info(
+                    "Artie device authorization rejected (%s): %s",
+                    response.status_code,
+                    error or response.reason_phrase,
+                )
+                raise _reauthentication_required(body)
+            if (
+                response.status_code == 400
+                and error == "invalid_request"
+                and _is_signed_selection_rejection(body)
+            ):
+                logger.info(
+                    "Artie device authorization unavailable for signed session (%s): %s",
+                    response.status_code,
+                    error,
+                )
+                raise _SignedSelectionDeviceAuthError(
+                    "Artie access was revoked or expired. Reconnect Artie in your app "
+                    "to sign in and choose permissions again."
+                )
             logger.warning(
                 "Artie device authorization failed (%s): %s",
                 response.status_code,
-                response.text,
+                error or response.reason_phrase,
             )
             raise RuntimeError(
                 f"Artie device authorization failed ({response.status_code})"
@@ -311,6 +397,40 @@ def _authorization_required(pending: _PendingLink) -> RuntimeError:
         f"the Artie Dashboard, open {location} and enter code "
         f"{pending.user_code}, choose the environment and scopes, then run this "
         "command again."
+    )
+
+
+class _SignedSelectionDeviceAuthError(RuntimeError):
+    """Raised when device authorization rejects a signed-selection token."""
+
+
+def _oauth_error_code(payload: dict[str, Any]) -> str:
+    error = payload.get("error")
+    if isinstance(error, str):
+        return error[:_UPSTREAM_DETAIL_LIMIT]
+    return ""
+
+
+def _is_signed_selection_rejection(payload: dict[str, Any]) -> bool:
+    description = payload.get("error_description")
+    return isinstance(description, str) and "signed selection" in description.lower()
+
+
+def _reauthentication_required(payload: dict[str, Any]) -> RuntimeError:
+    if _oauth_error_code(payload) == "invalid_client":
+        return RuntimeError(
+            "Artie could not identify this MCP client. Reconnect Artie in your app "
+            "and try again."
+        )
+    description = payload.get("error_description")
+    if isinstance(description, str) and "refresh" in description.lower():
+        return RuntimeError(
+            "Artie needs a refreshed session token. Reconnect Artie in your app, "
+            "or retry once your session refreshes."
+        )
+    return RuntimeError(
+        "Artie access was revoked or expired. Reconnect Artie in your app to "
+        "sign in and choose permissions again."
     )
 
 
