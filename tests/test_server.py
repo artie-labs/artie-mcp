@@ -596,6 +596,178 @@ class TestServer(unittest.TestCase):
 
         exchange_mock.assert_awaited_once_with(codex)
 
+    def test_exchange_classifies_reauth_unavailable_and_bootstrap_errors(self):
+        auth = self.server._DeviceLinkAuth()
+        token = _encode_jwt({"sub": "acct-123"})
+        cases = [
+            (
+                401,
+                {
+                    "error": "invalid_token",
+                    "error_description": "refresh the subject token",
+                },
+                "reauth",
+            ),
+            (401, {"error": "invalid_client"}, "reauth"),
+            (429, {"error": "slow_down"}, "slow_down"),
+            (503, {"error": "temporarily_unavailable"}, "unavailable"),
+            (400, {"error": "invalid_request"}, "rejected"),
+            (400, {"error": "authorization_required"}, "error"),
+            (403, {"error": "access_denied"}, "error"),
+        ]
+        for status_code, body, expected_status in cases:
+            with self.subTest(status_code=status_code, error=body["error"]):
+                response = httpx.Response(
+                    status_code,
+                    json=body,
+                    request=httpx.Request(
+                        "POST", self.server._ARTIE_TOKEN_EXCHANGE_URL
+                    ),
+                )
+                with patch.object(
+                    auth._client, "post", new=AsyncMock(return_value=response)
+                ):
+                    status, payload = asyncio.run(auth._exchange(token))
+                self.assertEqual(expected_status, status)
+                self.assertEqual(body, payload)
+
+        # Non-JSON HTML proxy outage still maps to unavailable without raising.
+        html_outage = httpx.Response(
+            502,
+            content=b"<html>bad gateway</html>",
+            headers={"content-type": "text/html"},
+            request=httpx.Request("POST", self.server._ARTIE_TOKEN_EXCHANGE_URL),
+        )
+        with patch.object(
+            auth._client, "post", new=AsyncMock(return_value=html_outage)
+        ):
+            status, payload = asyncio.run(auth._exchange(token))
+        self.assertEqual("unavailable", status)
+        self.assertEqual({}, payload)
+
+    def test_credential_invalid_token_does_not_bootstrap_device_auth(self):
+        auth = self.server._DeviceLinkAuth()
+        token = _encode_jwt({"sub": "acct-123"})
+        cases = [
+            (
+                {
+                    "error": "invalid_token",
+                    "error_description": "refresh the subject token",
+                },
+                "Reconnect Artie in your app, or retry once your session refreshes",
+            ),
+            (
+                {
+                    "error": "invalid_token",
+                    "error_description": "sign in again to confirm app access",
+                },
+                "revoked or expired",
+            ),
+            ({"error": "invalid_client"}, "could not identify this MCP client"),
+        ]
+        for body, expected_text in cases:
+            with self.subTest(body=body):
+                with (
+                    patch.object(
+                        auth, "_exchange", new=AsyncMock(return_value=("reauth", body))
+                    ),
+                    patch.object(auth, "_device_authorize") as device_authorize_mock,
+                ):
+                    with self.assertRaisesRegex(RuntimeError, expected_text):
+                        asyncio.run(auth._credential(token))
+                device_authorize_mock.assert_not_called()
+
+    def test_credential_unavailable_and_rejected_do_not_bootstrap_device_auth(self):
+        auth = self.server._DeviceLinkAuth()
+        token = _encode_jwt({"sub": "acct-123"})
+        for status, expected_text in (
+            ("unavailable", "temporarily unavailable"),
+            ("rejected", "was rejected"),
+        ):
+            with self.subTest(status=status):
+                with (
+                    patch.object(
+                        auth, "_exchange", new=AsyncMock(return_value=(status, {}))
+                    ),
+                    patch.object(auth, "_device_authorize") as device_authorize_mock,
+                ):
+                    with self.assertRaisesRegex(RuntimeError, expected_text):
+                        asyncio.run(auth._credential(token))
+                device_authorize_mock.assert_not_called()
+
+    def test_device_authorize_handles_reauth_denial_rate_limit_and_contract_errors(
+        self,
+    ):
+        auth = self.server._DeviceLinkAuth()
+        token = _encode_jwt({"sub": "acct-123"})
+        cases = [
+            (
+                400,
+                {
+                    "error": "invalid_request",
+                    "error_description": "exchange the signed selection or sign in again",
+                },
+                "revoked or expired",
+            ),
+            (
+                400,
+                {
+                    "error": "invalid_request",
+                    "error_description": "unsupported subject_token_type",
+                },
+                r"Artie device authorization failed \(400\)",
+            ),
+            (
+                401,
+                {
+                    "error": "invalid_token",
+                    "error_description": "refresh the subject token",
+                },
+                "refreshed session token",
+            ),
+            (429, {"error": "slow_down"}, "rate-limited"),
+            (503, {"error": "temporarily_unavailable"}, "temporarily unavailable"),
+        ]
+        for status_code, body, expected_text in cases:
+            with self.subTest(status_code=status_code, error=body["error"]):
+                response = httpx.Response(
+                    status_code,
+                    json=body,
+                    request=httpx.Request(
+                        "POST", self.server._ARTIE_DEVICE_AUTHORIZATION_URL
+                    ),
+                )
+                with patch.object(
+                    auth._client, "post", new=AsyncMock(return_value=response)
+                ):
+                    with self.assertRaisesRegex(RuntimeError, expected_text):
+                        asyncio.run(auth._device_authorize(token))
+
+        # When exchange returns 403 access_denied for a signed-selection token,
+        # _credential surfaces an access-denied reconnect error instead of expiry.
+        exchange_denied = httpx.Response(
+            403,
+            json={"error": "access_denied"},
+            request=httpx.Request("POST", self.server._ARTIE_TOKEN_EXCHANGE_URL),
+        )
+        device_rejected = httpx.Response(
+            400,
+            json={
+                "error": "invalid_request",
+                "error_description": "exchange the signed selection or sign in again",
+            },
+            request=httpx.Request("POST", self.server._ARTIE_DEVICE_AUTHORIZATION_URL),
+        )
+        with patch.object(
+            auth._client,
+            "post",
+            new=AsyncMock(side_effect=[exchange_denied, device_rejected]),
+        ):
+            with self.assertRaisesRegex(
+                RuntimeError, "denied access for the selected workspace or permissions"
+            ):
+                asyncio.run(auth._credential(token))
+
 
 async def _collect_auth_requests(auth, request):
     return [req async for req in auth.async_auth_flow(request)]
