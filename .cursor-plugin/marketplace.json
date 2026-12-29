@@ -4,7 +4,7 @@
   "plugins": [
     {
       "name": "artie",
-      "description": "Set up and monitor Artie CDC pipelines, check Managed and BYOC Kafka clusters and topics, and manage Snowflake Eco Mode schedules.",
+      "description": "Set up and monitor Artie CDC pipelines, and search Artie's free data catalog for the right table, its owners and lineage, and what a change would break. Also covers Managed and BYOC Kafka clusters and topics, and Snowflake Eco Mode schedules.",
       "author": { "name": "Artie" },
       "source": "./plugins/artie",
       "category": "database"

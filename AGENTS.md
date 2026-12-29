@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Artie MCP is a Model Context Protocol server that exposes a reviewed set of Artie pipeline and infrastructure operations to coding agents. The supported endpoint is `https://mcp.artie.com/mcp`.
+Artie MCP is a Model Context Protocol server that exposes a reviewed set of Artie pipeline, infrastructure and data catalog operations to coding agents. The supported endpoint is `https://mcp.artie.com/mcp`.
 
 ## Constraints
 
@@ -38,6 +38,10 @@ Local OAuth against WorkOS Emulate is contributor-only. See [authkit-shim/README
 ```bash
 docker compose up --build
 ```
+
+## Registry listing
+
+`server.json` is Artie's entry for the [official MCP registry](https://modelcontextprotocol.io/registry/quickstart). A test keeps its name, website, icons and remote in step with the server card. Publishing is a manual step: it needs proof that Artie controls `artie.com` for the `com.artie` namespace (see [registry authentication](https://modelcontextprotocol.io/registry/authentication)). Set `version` to the policy release being published first.
 
 ## Workflow
 

@@ -1,6 +1,6 @@
 # artie-mcp
 
-Artie's MCP service is for human-in-the-loop coding agents. Tool selection is focused on setting up and monitoring CDC pipelines, connector metadata, Managed and BYOC Kafka clusters and topics, Snowflake Eco Mode schedules, and infrastructure operations — not every Dashboard or API action.
+Artie's MCP service is for human-in-the-loop coding agents. Tool selection is focused on setting up and monitoring CDC pipelines, connector metadata, searching Artie's data catalog (tables, owners, lineage, schema history and personal-data flags), Managed and BYOC Kafka clusters and topics, Snowflake Eco Mode schedules, and infrastructure operations — not every Dashboard or API action.
 
 This remote MCP server is middleware to the [Artie API](https://www.artie.com/docs/api/overview). Artie Dashboard remains authoritative for identity, grants, environment binding, scopes, audit, and resource authorization.
 
@@ -44,6 +44,10 @@ Add the marketplace from this repository (`.cursor-plugin/marketplace.json`) and
 On first tool use, Artie may ask you to sign in, link an environment, and approve scopes. Do not add an API key for a new setup.
 
 Codex and other OAuth clients: see the [MCP documentation](https://www.artie.com/docs/api/mcp).
+
+### Data catalog
+
+The five `data_catalog_*` tools are read-only. An agent uses them to find the right table, read its columns, owner and common joins, and see which tables a change would break before it writes SQL. Artie Catalog is free and does not need an Artie pipeline: [connect a database or warehouse](https://www.artie.com/docs/catalog/setup), then see [Use the Artie Catalog with AI agents](https://www.artie.com/docs/catalog/agents).
 
 ## Help
 

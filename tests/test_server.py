@@ -5,11 +5,13 @@ import json
 import sys
 import time
 import unittest
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import httpx
 
 
+_REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 _TEST_AUTHKIT_ENV = {
     "WORKOS_AUTHKIT_DOMAIN": "https://example.authkit.app",
     "MCP_PUBLIC_BASE_URL": "https://mcp.example.test",
@@ -113,7 +115,8 @@ class TestServer(unittest.TestCase):
         self.assertEqual("Artie", info.title)
         self.assertEqual(
             "Set up and operate Artie real-time CDC pipelines that replicate "
-            "databases into warehouses and lakes.",
+            "databases into warehouses and lakes, and search Artie's data catalog "
+            "for tables, owners, lineage and schema history.",
             info.description,
         )
 
@@ -231,6 +234,19 @@ class TestServer(unittest.TestCase):
         self.assertEqual("https://mcp.artie.com/mcp", remote["url"])
         self.assertNotIn("headers", remote)
         self.assertIn("OAuth", card["description"])
+        self.assertIn("data catalog", card["description"])
+
+    def test_registry_entry_matches_the_server_card(self):
+        entry = json.loads((_REPOSITORY_ROOT / "server.json").read_text())
+        card = json.loads(self.server._server_card_response().body)
+
+        self.assertEqual(card["name"], entry["name"])
+        self.assertEqual(card["websiteUrl"], entry["websiteUrl"])
+        self.assertEqual(card["icons"], entry["icons"])
+        self.assertEqual(card["remotes"], entry["remotes"])
+        # The registry rejects descriptions longer than 100 characters.
+        self.assertLessEqual(len(entry["description"]), 100)
+        self.assertIn("data catalog", entry["description"])
 
     def test_initialize_advertises_server_metadata_and_instructions(self):
         from fastmcp import Client
@@ -246,6 +262,7 @@ class TestServer(unittest.TestCase):
         self.assertEqual("https://www.artie.com/docs/api/mcp", info.website_url)
         self.assertEqual("image/svg+xml", info.icons[0].mime_type)
         self.assertIn("pipeline_create_from_source", result.instructions)
+        self.assertIn("data_catalog_table_search", result.instructions)
         # Claude Code truncates server instructions past 2 KB.
         self.assertLess(len(result.instructions.encode()), 2048)
 
