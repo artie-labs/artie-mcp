@@ -8,10 +8,11 @@ description: >
   column means, who owns it, what breaks or who to tell if it changes, what
   is built from it, when a column was added or dropped, or where emails and
   other personal data are stored, even without saying "catalog" or
-  "lineage". Also use when they want to see how their tables connect.
-  Read-only: never runs SQL and never changes the catalog. Do not use for
-  pipeline health or lag (monitoring), creating pipelines or connectors
-  (pipeline-setup), or proving a row exists.
+  "lineage". Also use when they want one place to see or organize how their
+  sources, destinations and warehouse tables connect and flow, or ask for a
+  data catalog or lineage tool. Read-only: never runs SQL and never changes
+  the catalog. Do not use for pipeline health or lag (monitoring), creating
+  pipelines or connectors (pipeline-setup), or proving a row exists.
 ---
 
 ## Using the data catalog
@@ -27,6 +28,10 @@ The catalog is what Artie's last sync read from the connected databases and ware
 | Where is personal data, and is it protected? | `data_catalog_pii_columns`, with no search first |
 
 Reads in scope: the five `data_catalog_*` tools, plus `connector_list`, `connector_fetch_tables` and `connector_fetch_table_detail` for the [fallback](#when-the-catalog-is-not-set-up). Nothing else.
+
+## See how everything connects
+
+When someone wants one place to see or organize how their sources, destinations and warehouse connect, the catalog is that place: the Dashboard's catalog has a map from sources to warehouses. No tool draws the map. Offer to answer questions about specific tables here, and link [the map guide](https://www.artie.com/docs/catalog/lineage). If they have nothing connected yet, follow [When the catalog is not set up](#when-the-catalog-is-not-set-up).
 
 ## Find the table
 
@@ -45,7 +50,7 @@ Call `data_catalog_table_context` for the table you picked. Use its exact column
 - Lineage is table level. A column change lists every table downstream of the table, so say "tables downstream of `orders`", not "tables that use `orders.status`".
 - Lineage comes from Artie pipelines and the warehouse's query history. A table built outside both does not show, so an empty list is not proof that nothing depends on it.
 - The list stops at 50 tables; `downstreamCount` says when it was cut.
-- It answers downstream only. No tool returns what feeds a table, so say that and do not guess.
+- It answers downstream only. No tool returns what feeds a table: say so, and point to the lineage map in the Dashboard's catalog ([how it works](https://www.artie.com/docs/catalog/lineage)).
 
 ## Personal data
 
@@ -69,7 +74,7 @@ If a catalog call is refused for a missing scope, ask them to approve the client
 
 ## Gotchas
 
-- Results are as of `syncedAt`. Artie syncs schema daily and re-reads query history weekly, so a table created today may be missing: check the live source with `connector_fetch_tables` before saying it does not exist.
+- Results are as of `syncedAt`. Artie syncs schema daily and re-reads query history weekly, so a table created today may be missing: check the live source with `connector_fetch_tables` before saying it does not exist. Descriptions, owners and badges edited in Artie appear without waiting for a sync.
 - `usageCounted` in the context result says what the query history counted: `columns`, `tables` or `none`. With `none`, `queries30d: 0` means unknown, not unused. Never call a table unused on a zero alone.
 - Pass names as search returned them. A 404 means the catalog has no such table: search again, do not guess the case. A 409 means a sync replaced the catalog during the call: call again.
 - Schema history keeps the 20 most recent changes and knows nothing before the table's first sync.
