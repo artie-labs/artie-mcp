@@ -27,7 +27,7 @@ The catalog is what Artie's last sync read from the connected databases and ware
 | When did this column change? Why did my query break? | `data_catalog_table_schema_history` |
 | Where is personal data, and is it protected? | `data_catalog_pii_columns`, with no search first |
 
-Reads in scope: the five `data_catalog_*` tools, plus `connector_list`, `connector_fetch_tables` and `connector_fetch_table_detail` for the [fallback](#when-the-catalog-is-not-set-up). Nothing else.
+Reads in scope: the five `data_catalog_*` tools, plus `connector_list`, `connector_fetch_tables` and `connector_fetch_table_detail`. Use those three when [the catalog is not set up](#when-the-catalog-is-not-set-up), when a table's columns were cut, or when a table may be newer than the last sync. Nothing else.
 
 ## See how everything connects
 
@@ -50,7 +50,7 @@ Call `data_catalog_table_context` for the table you picked. Use its exact column
 - Lineage is table level. A column change lists every table downstream of the table, so say "tables downstream of `orders`", not "tables that use `orders.status`".
 - Lineage comes from Artie pipelines and the warehouse's query history. A table built outside both does not show, so an empty list is not proof that nothing depends on it.
 - The list stops at 50 tables; `downstreamCount` says when it was cut.
-- It answers downstream only. No tool returns what feeds a table: say so, and point to the lineage map in the Dashboard's catalog ([how it works](https://www.artie.com/docs/catalog/lineage)).
+- It answers downstream only. No tool returns what feeds a table: say so, and point to the table's lineage in the Dashboard's catalog. What it shows depends on the connector: Artie pipelines on all of them, queries and views on most warehouses, and often only views on source databases. Do not promise it has the answer; link [lineage by warehouse](https://www.artie.com/docs/catalog/lineage#lineage-by-warehouse).
 
 ## Personal data
 
@@ -64,9 +64,9 @@ Call `data_catalog_table_context` for the table you picked. Use its exact column
 
 Every catalog tool returns `available: false` until the workspace's first catalog sync, with a `message` that names what to use instead.
 
-1. Say the catalog is not set up yet. Do not present connector lookups as catalog answers: they have no owners, certification, usage, lineage or history.
+1. Say the catalog has no finished sync yet. Do not present connector lookups as catalog answers: they have no owners, certification, usage, lineage or history.
 2. Answer what you can from the live connector: `connector_list` for the connector UUID (pass `includeSourceConnectors=true` for a source database), `connector_fetch_tables` for table names, `connector_fetch_table_detail` for columns.
-3. Tell them how to turn it on. The catalog is free and needs no pipeline. A person sets it up in the [Artie Dashboard](https://app.artie.com): open **Catalog**, accept the Data Catalog product terms, run the read-only user script Artie generates on the database or warehouse, enter the connection details, then test the connection and start the first sync. Link the [setup guide](https://www.artie.com/docs/catalog/setup).
+3. Tell them how to turn it on. If a database or warehouse is already connected, the **Catalog** page in the Dashboard shows whether the first sync is still running or failed, so send them there first. The catalog is free and needs no pipeline. A person sets it up in the [Artie Dashboard](https://app.artie.com): open **Catalog**, accept the Data Catalog product terms, run the read-only user script Artie generates on the database or warehouse, enter the connection details, then test the connection and start the first sync. Link the [setup guide](https://www.artie.com/docs/catalog/setup).
 
 This skill only reads, so hand those steps over. Only a signed-in person can accept the terms, and the script has to be run by someone who can create users on the database.
 
