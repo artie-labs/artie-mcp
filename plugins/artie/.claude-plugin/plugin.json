@@ -1,6 +1,6 @@
 {
   "name": "artie",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Set up and monitor Artie CDC pipelines, and search Artie's free data catalog for the right table, its owners and lineage, and what a change would break. Also covers Managed and BYOC Kafka clusters and topics, and Snowflake Eco Mode schedules.",
   "author": {
     "name": "Artie Labs",
