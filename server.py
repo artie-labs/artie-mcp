@@ -48,7 +48,7 @@ _ICONS = [
     }
 ]
 # Sent in the initialize result. Keep it under Claude Code's 2 KB limit.
-_INSTRUCTIONS = """Artie runs real-time CDC pipelines that replicate a source database into a warehouse or lake.
+_INSTRUCTIONS = """Artie runs real-time CDC pipelines that replicate a source database into a warehouse or lake, and keeps a data catalog of the tables in connected databases and warehouses.
 
 - Resolve names to UUIDs with connector_list (includeSourceConnectors=true for sources) and pipeline_list. Never guess a UUID. Take UUIDs from app.artie.com URLs instead of fetching them.
 - connector_fetch_* tools take a connector UUID, not a pipeline or source reader UUID.
@@ -57,14 +57,16 @@ _INSTRUCTIONS = """Artie runs real-time CDC pipelines that replicate a source da
 - Lag and rows processed: pipeline_usage. Failures: pipeline_error_logs. pipeline_list status is lifecycle, not health.
 - Ask the user before any delete, key rotation, replication slot drop, or automatic schema change.
 - pipeline_start success means the pipeline deployed, not that rows landed in the destination.
+- Data catalog: before writing SQL or changing a table, call data_catalog_table_search, then data_catalog_table_context (columns, joins, owner) or data_catalog_table_impact (what a change breaks). Prefer certified tables. These read the last catalog sync and never run SQL. If available is false, the catalog is not set up: say so and link https://www.artie.com/docs/catalog/setup.
 - Never echo secrets or connector passwords."""
 _SERVER_CARD = {
     "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
     "name": "com.artie/mcp",
     "description": (
-        "Manage, interact with, and provision Artie resources through the Artie "
-        "MCP Server. Authenticate with OAuth (AuthKit); clients discover the "
-        "authorization server via protected-resource metadata on this origin."
+        "Set up and monitor Artie CDC pipelines and Kafka, and search Artie's data "
+        "catalog for tables, owners, lineage and schema history. Authenticate with "
+        "OAuth (AuthKit); clients discover the authorization server via "
+        "protected-resource metadata on this origin."
     ),
     "title": "Artie MCP Server",
     "websiteUrl": _WEBSITE_URL,
@@ -602,7 +604,8 @@ mcp = FastMCP.from_openapi(
 mcp._mcp_server.title = "Artie"
 mcp._mcp_server.description = (
     "Set up and operate Artie real-time CDC pipelines that replicate databases "
-    "into warehouses and lakes."
+    "into warehouses and lakes, and search Artie's data catalog for tables, "
+    "owners, lineage and schema history."
 )
 mcp_metrics = OpenTelemetryMetrics.create()
 atexit.register(mcp_metrics.shutdown)

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.artie/mcp",
+  "title": "Artie",
+  "description": "Run Artie CDC pipelines and search a free data catalog: tables, owners, lineage, schema history.",
+  "version": "1.0.294",
+  "websiteUrl": "https://www.artie.com/docs/api/mcp",
+  "repository": {
+    "url": "https://github.com/artie-labs/artie-mcp",
+    "source": "github"
+  },
+  "icons": [
+    {
+      "src": "https://www.artie.com/brand/logo.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": ["any"]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.artie.com/mcp"
+    }
+  ]
+}
