@@ -3,8 +3,8 @@
   "schema_version": 1,
   "app_info": {
     "display_name": "Artie",
-    "subtitle": "Manage CDC pipelines",
-    "description": "Artie helps data teams set up, monitor, and operate change-data-capture pipelines from databases and APIs into warehouses. Use it to check connector compatibility, create and start pipelines, inspect table metadata, monitor lag and throughput, detect schema drift, and manage supporting infrastructure like SSH tunnels and PrivateLink connections—all within your authenticated Artie environment.",
+    "subtitle": "CDC pipelines and data catalog",
+    "description": "Artie runs real-time CDC pipelines from databases into warehouses and lakes, and keeps a free data catalog of the tables you connect. Use it to create, start and monitor pipelines, check lag and errors, detect schema changes, and manage SSH tunnels and PrivateLink connections. Use the data catalog to find the right table before writing SQL, see its columns, owners and data lineage, check what a change could break, review schema history, and list columns that may hold personal data. The catalog works with or without a pipeline. Every action stays inside your signed-in Artie workspace.",
     "category": "DEVELOPER_TOOLS"
   },
   "tools": {
@@ -200,14 +200,62 @@
         "destructive_justification": "Does not delete resources, revoke credentials, or perform irreversible admin actions."
       }
     },
-    "data_catalog_search": {
+    "data_catalog_table_search": {
       "annotations": {
         "readOnlyHint": true,
         "destructiveHint": false,
         "openWorldHint": false
       },
       "justifications": {
-        "read_only_justification": "Searches ingested Artie catalog metadata without changing pipelines or connectors.",
+        "read_only_justification": "Searches the company's last catalog sync for tables and returns their metadata.",
+        "open_world_justification": "Operates on private Artie account configuration and metadata without publishing to the public internet.",
+        "destructive_justification": "Does not delete resources, revoke credentials, or perform irreversible admin actions."
+      }
+    },
+    "data_catalog_table_context": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Returns one table's columns, owner, certification, common queries and joins from the last catalog sync.",
+        "open_world_justification": "Operates on private Artie account configuration and metadata without publishing to the public internet.",
+        "destructive_justification": "Does not delete resources, revoke credentials, or perform irreversible admin actions."
+      }
+    },
+    "data_catalog_table_impact": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Returns the tables built from one table and their owners from the last catalog sync.",
+        "open_world_justification": "Operates on private Artie account configuration and metadata without publishing to the public internet.",
+        "destructive_justification": "Does not delete resources, revoke credentials, or perform irreversible admin actions."
+      }
+    },
+    "data_catalog_table_schema_history": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Returns the column changes that catalog syncs found on one table.",
+        "open_world_justification": "Operates on private Artie account configuration and metadata without publishing to the public internet.",
+        "destructive_justification": "Does not delete resources, revoke credentials, or perform irreversible admin actions."
+      }
+    },
+    "data_catalog_pii_columns": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Returns columns whose names suggest personal data, and how each is protected. It never returns table rows.",
         "open_world_justification": "Operates on private Artie account configuration and metadata without publishing to the public internet.",
         "destructive_justification": "Does not delete resources, revoke credentials, or perform irreversible admin actions."
       }
@@ -624,6 +672,22 @@
       "file_attachment_urls": null,
       "tools_triggered": "pipeline_list,pipeline_detect_schema_changes",
       "expected_output": "Resolves the pipeline UUID and requests schema-drift detection without applying automatic schema changes to the destination.",
+      "expected_output_url": null
+    },
+    {
+      "description": "Find the right table in the data catalog before writing SQL.",
+      "user_prompt": "Which table should I use for customer orders, and who owns it?",
+      "file_attachment_urls": null,
+      "tools_triggered": "data_catalog_table_search,data_catalog_table_context",
+      "expected_output": "Returns matching tables with owner and certification, prefers a certified table, and reads its columns without running SQL. If the catalog is not set up, says so and links the setup guide.",
+      "expected_output_url": null
+    },
+    {
+      "description": "Check data lineage before changing a table.",
+      "user_prompt": "What could break if I drop a column from my orders table?",
+      "file_attachment_urls": null,
+      "tools_triggered": "data_catalog_table_search,data_catalog_table_impact",
+      "expected_output": "Lists the tables built from it and their owners, says lineage is by table, and does not change anything.",
       "expected_output_url": null
     }
   ],
