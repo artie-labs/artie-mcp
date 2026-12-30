@@ -601,7 +601,7 @@ _CATALOG_INSTRUCTIONS = """Artie Catalog is a free data catalog of the tables in
 - Before writing SQL or changing a table, call data_catalog_table_search, then data_catalog_table_context (columns, joins, owner) or data_catalog_table_impact (what a change breaks). Prefer certified tables.
 - data_catalog_table_schema_history says when a column was added, dropped or retyped. data_catalog_pii_columns lists columns that may hold personal data; no search is needed first.
 - Take connectorUUID, database, schema and table from search results. Never guess them.
-- If available is false, the catalog is not set up: say so and link https://www.artie.com/docs/catalog/setup.
+- If available is false, the catalog has no finished sync yet: say so. If a database or warehouse is connected, the Catalog page at https://app.artie.com shows whether the first sync is running or failed. Otherwise link https://www.artie.com/docs/catalog/setup.
 - Pipelines, Kafka and connectors are not on this URL. They are on https://mcp.artie.com/mcp."""
 
 
