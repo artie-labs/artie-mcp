@@ -7,6 +7,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 import os
 
 import httpx
@@ -63,8 +64,8 @@ _SERVER_CARD = {
     "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
     "name": "com.artie/mcp",
     "description": (
-        "Set up and monitor Artie CDC pipelines and Kafka, and search Artie's data "
-        "catalog for tables, owners, lineage and schema history. Authenticate with "
+        "Search Artie's free data catalog for tables, owners, lineage and schema "
+        "history, and set up and monitor Artie CDC pipelines and Kafka. Authenticate with "
         "OAuth (AuthKit); clients discover the authorization server via "
         "protected-resource metadata on this origin."
     ),
@@ -392,12 +393,39 @@ class _DeviceLinkAuth(httpx.Auth):
         yield request
 
 
+def _approval_link(pending: _PendingLink) -> str:
+    """The Dashboard linking page with the code already filled in.
+
+    The linking page reads user_code from the query string, so the person
+    approving only has to click, not copy a code out of a tool error.
+    """
+    if not pending.verification_uri or not pending.user_code:
+        return pending.verification_uri
+    parts = urlsplit(pending.verification_uri)
+    query = parse_qsl(parts.query, keep_blank_values=True)
+    if not any(name == "user_code" for name, _ in query):
+        query.append(("user_code", pending.user_code))
+    return urlunsplit(parts._replace(query=urlencode(query)))
+
+
 def _authorization_required(pending: _PendingLink) -> RuntimeError:
-    location = pending.verification_uri or "the Artie Dashboard linking page"
+    # Written for the agent to relay: the person has to act, and nothing in
+    # the tool result is clickable unless the full link is in the text.
+    link = _approval_link(pending)
+    if not link:
+        return RuntimeError(
+            "One step left before Artie tools work: the user has to approve "
+            "this app in the Artie Dashboard. Ask them to open the Artie "
+            f"Dashboard linking page and enter code {pending.user_code}, choose "
+            "the environment and permissions, then run this command again."
+        )
     return RuntimeError(
-        "Authorization required to use Artie tools. In a browser signed in to "
-        f"the Artie Dashboard, open {location} and enter code "
-        f"{pending.user_code}, choose the environment and scopes, then run this "
+        "One step left before Artie tools work: the user has to approve this "
+        f"app in Artie. Show them this link and ask them to open it: {link} "
+        f"(the code {pending.user_code} is already filled in). They sign in "
+        "or create a free Artie account, choose the environment and "
+        "permissions, and approve. The link expires in about 10 minutes; "
+        "calling any Artie tool again gives a fresh one. Then run this "
         "command again."
     )
 
@@ -741,6 +769,8 @@ You'll be asked to sign in to Artie on first use. Don't add an API key or bearer
     }
   }
 }</pre>
+<p>The data catalog tools are free and work without an Artie pipeline:
+<a href="https://www.artie.com/docs/catalog/setup">connect a database or warehouse</a>.</p>
 <p>Full setup guide and tool list: <a href="https://www.artie.com/docs/api/mcp">artie.com/docs/api/mcp</a></p>
 </body>
 </html>
