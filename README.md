@@ -43,6 +43,10 @@ Add the marketplace from this repository (`.cursor-plugin/marketplace.json`) and
 
 On first tool use, Artie may ask you to sign in, link an environment, and approve scopes. Do not add an API key for a new setup.
 
+### Catalog only
+
+To give an agent only the five read-only `data_catalog_*` tools, use `https://mcp.artie.com/mcp/catalog` in place of the URL above. Sign-in is the same.
+
 Codex and other OAuth clients: see the [MCP documentation](https://www.artie.com/docs/api/mcp).
 
 ### Data catalog
