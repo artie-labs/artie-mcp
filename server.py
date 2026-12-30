@@ -424,9 +424,9 @@ def _authorization_required(pending: _PendingLink) -> RuntimeError:
         f"app in Artie. Show them this link and ask them to open it: {link} "
         f"(the code {pending.user_code} is already filled in). They sign in "
         "or create a free Artie account, choose the environment and "
-        "permissions, and approve. The link expires in about 10 minutes; "
-        "calling any Artie tool again gives a fresh one. Then run this "
-        "command again."
+        "permissions, and approve. The link expires about 10 minutes after "
+        "it was first issued; once it has expired, calling any Artie tool "
+        "again gives a new one. Then run this command again."
     )
 
 

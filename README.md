@@ -22,7 +22,7 @@ Artie Catalog does not need an Artie pipeline: [connect a database or warehouse]
 
 OAuth is the supported auth path. Point an OAuth-capable client (Claude Code, Cursor, Codex, and similar) at the server URL. The client discovers AuthKit from protected-resource metadata and signs you in. Artie API keys are not accepted.
 
-The first tool call may return a link to the Artie Dashboard instead of a result. Open it, choose the environment and permissions, approve, then run the request again. The link carries the approval code and expires after about 10 minutes; calling a tool again gives a new one.
+The first tool call may return a link to the Artie Dashboard instead of a result. Open it, choose the environment and permissions, approve, then run the request again. The link carries the approval code and expires about 10 minutes after it is first issued. Until then a retry returns the same link; after that, calling a tool again gives a new one.
 
 Use the hosted service:
 
