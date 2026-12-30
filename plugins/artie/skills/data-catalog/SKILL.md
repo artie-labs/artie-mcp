@@ -54,7 +54,7 @@ Call `data_catalog_table_context` for the table you picked. Use its exact column
 
 ## Personal data
 
-`data_catalog_pii_columns` lists flagged columns across every table, most queried first. Pass `category` (`email`, `name`, `ip_address` or `credential`) to narrow it. `limit` defaults to 100 and stops at 200; `total` says how many are flagged.
+`data_catalog_pii_columns` lists flagged columns across every table, most queried first. Pass `category` to narrow it to one kind, such as `email`; the tool schema lists the values. `limit` defaults to 100 and stops at 200; `total` says how many are flagged.
 
 - Flags come from rules on column names and types, not from reading values. Say a column "may hold" personal data unless `keptRaw` says someone confirmed it. Personal data in an oddly named column is not listed.
 - Each column says how its values are stored in that table: hashed, encrypted or excluded by the Artie pipeline writing it, plain, or unknown for tables Artie does not write.
