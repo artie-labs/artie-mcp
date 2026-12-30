@@ -12,7 +12,13 @@ import os
 import httpx
 from fastmcp import FastMCP
 from fastmcp.server.auth.providers.workos import AuthKitProvider
-from fastmcp.server.dependencies import get_access_token, get_http_headers
+from fastmcp.exceptions import NotFoundError
+from fastmcp.server.dependencies import (
+    get_access_token,
+    get_http_headers,
+    get_http_request,
+)
+from fastmcp.server.middleware import Middleware as MCPMiddleware
 from fastmcp.server.providers.openapi import MCPType
 from mcp.types import Icon, ToolAnnotations
 from starlette.middleware import Middleware
@@ -578,6 +584,82 @@ def _configure_tool(route, component):
         }
 
 
+# A second URL for the same server that shows only the read-only data catalog
+# tools, so someone who wants the free catalog is not asked to weigh ninety
+# pipeline and infrastructure tools first. It sits under /mcp so the OAuth
+# resource, and with it the token audience the Artie API checks, is unchanged.
+_CATALOG_PATH = "/mcp/catalog"
+_CATALOG_TOOL_PREFIX = "data_catalog_"
+_CATALOG_TITLE = "Artie Catalog"
+_CATALOG_DESCRIPTION = (
+    "Search Artie's free data catalog: find the right table, read its columns, "
+    "owner and common joins, see what a change would break, check schema "
+    "history and list columns that may hold personal data. Read-only."
+)
+_CATALOG_INSTRUCTIONS = """Artie Catalog is a free data catalog of the tables in the databases and warehouses connected to Artie. These tools are read-only: they read the last catalog sync and never run SQL.
+
+- Before writing SQL or changing a table, call data_catalog_table_search, then data_catalog_table_context (columns, joins, owner) or data_catalog_table_impact (what a change breaks). Prefer certified tables.
+- data_catalog_table_schema_history says when a column was added, dropped or retyped. data_catalog_pii_columns lists columns that may hold personal data; no search is needed first.
+- Take connectorUUID, database, schema and table from search results. Never guess them.
+- If available is false, the catalog is not set up: say so and link https://www.artie.com/docs/catalog/setup.
+- Pipelines, Kafka and connectors are not on this URL. They are on https://mcp.artie.com/mcp."""
+
+
+def _is_catalog_request() -> bool:
+    try:
+        path = get_http_request().url.path
+    except RuntimeError:
+        # No HTTP request: an in-process client, which gets every tool.
+        return False
+    return path.rstrip("/") == _CATALOG_PATH
+
+
+class CatalogOnly(MCPMiddleware):
+    """Narrows requests that arrive on _CATALOG_PATH to the catalog tools."""
+
+    async def on_initialize(self, context, call_next):
+        result = await call_next(context)
+        if result is None or not _is_catalog_request():
+            return result
+        return result.model_copy(
+            update={
+                "instructions": _CATALOG_INSTRUCTIONS,
+                "server_info": result.server_info.model_copy(
+                    update={
+                        "title": _CATALOG_TITLE,
+                        "description": _CATALOG_DESCRIPTION,
+                    }
+                ),
+            }
+        )
+
+    async def on_discover(self, context, call_next):
+        # server/discover replaces initialize for clients on the newer protocol.
+        result = await call_next(context)
+        if not _is_catalog_request():
+            return result
+        if isinstance(result, dict):
+            return {**result, "instructions": _CATALOG_INSTRUCTIONS}
+        return result.model_copy(update={"instructions": _CATALOG_INSTRUCTIONS})
+
+    async def on_list_tools(self, context, call_next):
+        tools = await call_next(context)
+        if not _is_catalog_request():
+            return tools
+        return [tool for tool in tools if tool.name.startswith(_CATALOG_TOOL_PREFIX)]
+
+    async def on_call_tool(self, context, call_next):
+        if _is_catalog_request() and not context.message.name.startswith(
+            _CATALOG_TOOL_PREFIX
+        ):
+            # The same answer as for a tool that does not exist, with the way out.
+            raise NotFoundError(
+                f"Unknown tool: {context.message.name!r}. This URL has only the "
+                "data catalog tools; the rest are on https://mcp.artie.com/mcp."
+            )
+        return await call_next(context)
+
+
 client = httpx.AsyncClient(
     base_url=_ARTIE_API_BASE_URL,
     auth=_DeviceLinkAuth(),
@@ -615,6 +697,7 @@ mcp.add_middleware(
         frozenset(tool.name for tool in policy_contract.tools),
     )
 )
+mcp.add_middleware(CatalogOnly())
 
 _SERVER_CARD_BODY = json.dumps(_SERVER_CARD, separators=(",", ":"))
 _SERVER_CARD_ETAG = f'"{hashlib.sha256(_SERVER_CARD_BODY.encode()).hexdigest()}"'
@@ -741,6 +824,9 @@ You'll be asked to sign in to Artie on first use. Don't add an API key or bearer
     }
   }
 }</pre>
+<h2>Data catalog only</h2>
+<p>To give an agent just the free, read-only data catalog tools, use this URL instead:</p>
+<pre>https://mcp.artie.com/mcp/catalog</pre>
 <p>Full setup guide and tool list: <a href="https://www.artie.com/docs/api/mcp">artie.com/docs/api/mcp</a></p>
 </body>
 </html>
@@ -836,10 +922,17 @@ app.router.routes = [
         methods=["GET"],
     ),
     Route("/mcp", mcp_setup_page, methods=["GET"]),
+    Route(_CATALOG_PATH, mcp_setup_page, methods=["GET"]),
     *[
         route
         for route in app.routes
         if route.path != "/.well-known/oauth-authorization-server"
+    ],
+    # The authenticated MCP endpoint again, at the catalog path.
+    *[
+        Route(_CATALOG_PATH, route.endpoint, methods=sorted(route.methods))
+        for route in app.routes
+        if route.path == "/mcp" and "POST" in (route.methods or ())
     ],
 ]
 

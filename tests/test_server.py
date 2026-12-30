@@ -266,6 +266,88 @@ class TestServer(unittest.TestCase):
         # Claude Code truncates server instructions past 2 KB.
         self.assertLess(len(result.instructions.encode()), 2048)
 
+    def test_catalog_url_lists_only_the_catalog_tools(self):
+        from fastmcp import Client
+
+        async def connect():
+            async with Client(self.server.mcp, mode="legacy") as client:
+                tools = await client.list_tools()
+                blocked = await client.call_tool(
+                    "pipeline_list", {}, raise_on_error=False
+                )
+                return client.initialize_result, tools, blocked
+
+        with patch.object(self.server, "_is_catalog_request", return_value=True):
+            result, tools, blocked = asyncio.run(connect())
+
+        names = {tool.name for tool in tools}
+        self.assertEqual(
+            {
+                tool.name
+                for tool in self.server.policy_contract.tools
+                if tool.name.startswith("data_catalog_")
+            },
+            names,
+        )
+        self.assertTrue(names)
+        # Every tool on this URL is read-only.
+        self.assertTrue(all(tool.annotations.read_only_hint for tool in tools))
+        self.assertTrue(blocked.is_error)
+        self.assertIn("Unknown tool", blocked.content[0].text)
+        self.assertEqual("Artie Catalog", result.server_info.title)
+        self.assertIn("data_catalog_table_search", result.instructions)
+        self.assertNotIn("pipeline_create_from_source", result.instructions)
+        self.assertLess(len(result.instructions.encode()), 2048)
+
+    def test_catalog_url_is_the_same_protected_resource_as_the_main_url(self):
+        app = self.server.app
+
+        async def request(method):
+            transport = httpx.ASGITransport(app=app)
+            async with app.router.lifespan_context(app):
+                async with httpx.AsyncClient(
+                    transport=transport, base_url="http://test"
+                ) as client:
+                    if method == "GET":
+                        return await client.get(
+                            "/mcp/catalog", headers={"accept": "text/html"}
+                        )
+                    return await client.post("/mcp/catalog", json={})
+
+        page = asyncio.run(request("GET"))
+        self.assertEqual(200, page.status_code)
+        self.assertIn("https://mcp.artie.com/mcp/catalog", page.text)
+
+        # A token for the main URL must work here: the challenge points at the
+        # same resource metadata, so the audience the Artie API checks is the same.
+        challenge = asyncio.run(request("POST"))
+        self.assertEqual(401, challenge.status_code)
+        self.assertIn(
+            "/.well-known/oauth-protected-resource/mcp",
+            challenge.headers["www-authenticate"],
+        )
+        self.assertNotIn("catalog", challenge.headers["www-authenticate"])
+
+    def test_catalog_request_is_decided_by_the_http_path(self):
+        from starlette.requests import Request
+
+        def at(path):
+            return Request({"type": "http", "path": path, "headers": []})
+
+        for path, expected in (
+            ("/mcp/catalog", True),
+            ("/mcp/catalog/", True),
+            ("/mcp", False),
+            ("/mcp/server-card", False),
+        ):
+            with self.subTest(path=path):
+                with patch.object(
+                    self.server, "get_http_request", return_value=at(path)
+                ):
+                    self.assertEqual(expected, self.server._is_catalog_request())
+        # An in-process client has no HTTP request and gets every tool.
+        self.assertFalse(self.server._is_catalog_request())
+
     def test_agent_auth_metadata_describes_supported_registration(self):
         self.assertEqual(
             {
