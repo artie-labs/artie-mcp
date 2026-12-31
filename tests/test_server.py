@@ -473,8 +473,47 @@ class TestServer(unittest.TestCase):
                 asyncio.run(auth._credential(_encode_jwt({"sub": "acct-123"})))
 
         device_authorize_mock.assert_awaited_once()
-        self.assertIn("K7QM-3PXR", str(ctx.exception))
-        self.assertIn("https://dash.artie.com/mcp/link", str(ctx.exception))
+        self.assertIn(
+            "https://dash.artie.com/mcp/link?user_code=K7QM-3PXR", str(ctx.exception)
+        )
+
+    def test_authorization_required_gives_a_link_with_the_code_filled_in(self):
+        cases = (
+            (
+                "https://dash.artie.com/mcp/link",
+                "https://dash.artie.com/mcp/link?user_code=K7QM-3PXR",
+            ),
+            # An existing query string is kept.
+            (
+                "https://dash.artie.com/mcp/link?env=prod",
+                "https://dash.artie.com/mcp/link?env=prod&user_code=K7QM-3PXR",
+            ),
+            # A link that already carries the code is not given a second one.
+            (
+                "https://dash.artie.com/mcp/link?user_code=K7QM-3PXR",
+                "https://dash.artie.com/mcp/link?user_code=K7QM-3PXR",
+            ),
+        )
+        for verification_uri, link in cases:
+            with self.subTest(verification_uri=verification_uri):
+                pending = self.server._PendingLink(
+                    user_code="K7QM-3PXR", verification_uri=verification_uri
+                )
+                self.assertEqual(link, self.server._approval_link(pending))
+                message = str(self.server._authorization_required(pending))
+                self.assertIn(f"{link} ", message)
+                # The code stays readable for clients that strip links.
+                self.assertIn("code K7QM-3PXR", message)
+                self.assertIn("run this command again", message)
+
+    def test_authorization_required_without_a_link_still_gives_the_code(self):
+        pending = self.server._PendingLink(user_code="K7QM-3PXR", verification_uri="")
+
+        message = str(self.server._authorization_required(pending))
+
+        self.assertEqual("", self.server._approval_link(pending))
+        self.assertIn("enter code K7QM-3PXR", message)
+        self.assertNotIn("http", message)
 
     def test_credential_exchanges_approved_grant(self):
         auth = self.server._DeviceLinkAuth()
@@ -512,8 +551,9 @@ class TestServer(unittest.TestCase):
                 asyncio.run(auth._credential(token))
 
         device_authorize_mock.assert_not_called()
-        self.assertIn("K7QM-3PXR", str(ctx.exception))
-        self.assertIn("https://dash.artie.com/mcp/link", str(ctx.exception))
+        self.assertIn(
+            "https://dash.artie.com/mcp/link?user_code=K7QM-3PXR", str(ctx.exception)
+        )
 
     def test_exchange_returns_slow_down_status(self):
         auth = self.server._DeviceLinkAuth()

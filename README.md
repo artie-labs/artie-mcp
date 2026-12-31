@@ -4,9 +4,25 @@ Artie's MCP service is for human-in-the-loop coding agents. Tool selection is fo
 
 This remote MCP server is middleware to the [Artie API](https://www.artie.com/docs/api/overview). Artie Dashboard remains authoritative for identity, grants, environment binding, scopes, audit, and resource authorization.
 
+## Free data catalog for agents
+
+The five `data_catalog_*` tools are read-only and free. An agent uses them to find the right table, read its columns, owner and common joins, see which tables a change would break, check when a column changed, and list columns that may hold personal data, before it writes SQL. They read the last catalog sync and never run SQL against your database.
+
+| Tool | Answers |
+| --- | --- |
+| `data_catalog_table_search` | Which table has orders? Which one should I use? |
+| `data_catalog_table_context` | What are its columns, keys, owner and common joins? |
+| `data_catalog_table_impact` | What breaks if this table changes, and who do I tell? |
+| `data_catalog_table_schema_history` | When was this column added, dropped or retyped? |
+| `data_catalog_pii_columns` | Where is personal data stored, and is it protected? |
+
+Artie Catalog does not need an Artie pipeline: [connect a database or warehouse](https://www.artie.com/docs/catalog/setup), then see [Use the Artie Catalog with AI agents](https://www.artie.com/docs/catalog/agents). On tables an Artie pipeline writes, the catalog also shows whether the sync is fresh or lagging.
+
 ## Getting Started
 
-OAuth is the supported auth path. Point an OAuth-capable client (Claude Code, Cursor, Codex, and similar) at the server URL. The client discovers AuthKit from protected-resource metadata, signs you in, and on first tool use may ask you to link an Artie environment and scopes in the Dashboard. Artie API keys are not accepted.
+OAuth is the supported auth path. Point an OAuth-capable client (Claude Code, Cursor, Codex, and similar) at the server URL. The client discovers AuthKit from protected-resource metadata and signs you in. Artie API keys are not accepted.
+
+The first tool call may return a link to the Artie Dashboard instead of a result. Open it, choose the environment and permissions, approve, then run the request again. The link carries the approval code and expires about 10 minutes after it is first issued. Until then a retry returns the same link; after that, calling a tool again gives a new one.
 
 Use the hosted service:
 
@@ -44,10 +60,6 @@ Add the marketplace from this repository (`.cursor-plugin/marketplace.json`) and
 On first tool use, Artie may ask you to sign in, link an environment, and approve scopes. Do not add an API key for a new setup.
 
 Codex and other OAuth clients: see the [MCP documentation](https://www.artie.com/docs/api/mcp).
-
-### Data catalog
-
-The five `data_catalog_*` tools are read-only. An agent uses them to find the right table, read its columns, owner and common joins, and see which tables a change would break before it writes SQL. Artie Catalog is free and does not need an Artie pipeline: [connect a database or warehouse](https://www.artie.com/docs/catalog/setup), then see [Use the Artie Catalog with AI agents](https://www.artie.com/docs/catalog/agents).
 
 ## Help
 
