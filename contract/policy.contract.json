@@ -1,7 +1,7 @@
 {
   "formatVersion": 2,
-  "policySHA256": "b016b3912908e0273c7494c00fbd54c571d457aeb02e67a0d9c2df7b9ff71d51",
-  "releaseTag": "v1.0.294",
+  "policySHA256": "b87d0e1c53196f7c71fc67b17f888ad30c79af9b9e51a504ec3ac58e6494bdff",
+  "releaseTag": "v1.0.308",
   "tools": [
     {
       "annotations": {
@@ -1077,7 +1077,7 @@
         "kafka:read"
       ],
       "retrySemantics": "safe",
-      "successSchemaSHA256": "a8493b48d1274a28e9bdcbdc2865564036f73597abf76af3df21d2e0099c7bb4",
+      "successSchemaSHA256": "056c64233e997d18885ece9f4af124bd2e11f9c43a7d5f3fdb57c3e9b713aada",
       "title": "Get latest Kafka topic message",
       "triggerDescription": "Returns the contents of the newest message on partition 0 of a topic. It can be customer data, so call it only when the user asks to see a message, and quote no more than needed. Fails unless the company allows reading Kafka messages."
     },
@@ -1314,12 +1314,12 @@
       "name": "pipeline_create",
       "outputSensitivity": "none",
       "path": "/pipelines",
-      "requestSchemaSHA256": "78d83298352d42101dd4f27b1b3d07e269f3af1226aa592cc6956e8c1044c5f4",
+      "requestSchemaSHA256": "92efa99a0c5fb4874b170b495a7cffac5e1b65a3ad179ffc5ade62a98d245747",
       "requiredScopes": [
         "pipelines:write"
       ],
       "retrySemantics": "unsafe",
-      "successSchemaSHA256": "09228c168dbcc841ebb7d354a97c61e63c7d4171d135103bcd23a7da7cc750ea",
+      "successSchemaSHA256": "5902cdfa8e0c34c01f876347cac0d3f56a67b39f6229dfa4311406164efae082",
       "title": "Create a pipeline on an existing source reader",
       "triggerDescription": "Attaches a new pipeline to an existing sourceReaderUUID. The reader must be unused or already shared (fan-out: one CDC capture, many destinations). To start a new capture from a source connector, use pipeline_create_from_source."
     },
@@ -1341,7 +1341,7 @@
         "pipelines:write"
       ],
       "retrySemantics": "unsafe",
-      "successSchemaSHA256": "09228c168dbcc841ebb7d354a97c61e63c7d4171d135103bcd23a7da7cc750ea",
+      "successSchemaSHA256": "5902cdfa8e0c34c01f876347cac0d3f56a67b39f6229dfa4311406164efae082",
       "title": "Create a new pipeline from a source",
       "triggerDescription": "Creates a draft pipeline plus a new dedicated (non-shared) source reader. Pass sourceConnectorUUID to reuse a saved source; sourceType alone inserts an empty connector. For Postgres, Cockroach, and Oracle, pass database (from connector_fetch_databases) so the new reader can start. For a second destination on the same capture, use pipeline_create on a shared reader."
     },
@@ -1385,7 +1385,7 @@
         "pipelines:read"
       ],
       "retrySemantics": "safe",
-      "successSchemaSHA256": "09228c168dbcc841ebb7d354a97c61e63c7d4171d135103bcd23a7da7cc750ea",
+      "successSchemaSHA256": "5902cdfa8e0c34c01f876347cac0d3f56a67b39f6229dfa4311406164efae082",
       "title": "Get pipeline configuration",
       "triggerDescription": "Returns FullPipeline for a uuid from pipeline_list: tables (uuid, name, schema, status), destinationUUID, specificDestCfg, and sourceReaderUUID. Echo this into pipeline_update; do not send pipeline_list. Use for per-table status and backfill table UUIDs. sourceReaderUUID is the uuid for source_reader_detail and source_reader_update, not a connector uuid. This is not lag (pipeline_usage) or error logs (pipeline_error_logs). Omit includeRelatedObjects \u2014 that Dashboard flag wraps connectors and is not this tool's success shape."
     },
@@ -1451,7 +1451,7 @@
         "pipelines:read"
       ],
       "retrySemantics": "safe",
-      "successSchemaSHA256": "68a7c1a383acefebc0cd9bbd55ea9b8d03bde32b2b15c0b7a491264044f89e72",
+      "successSchemaSHA256": "9ab0f7b4eee30dbf134bcb6e0ab68b3ddd243687201908bc278dc87982d4f2a0",
       "title": "List pipelines",
       "triggerDescription": "Lists pipelines with their uuid, name, status, source and destination IDs, deploy state (hasUndeployedChanges, isDeploying, lastDeployError) and each table's latest backfill stage. It isn't a full configuration and has no table list, so don't send it to pipeline_update; full config, tables and table UUIDs are pipeline_detail. lastDeployError only covers deploys; runtime failures are in pipeline_error_logs. sourceReaderUUID is not a connector id; call connector_list before connector_fetch_table_detail or other connector_fetch_* tools."
     },
@@ -1497,7 +1497,7 @@
       "retrySemantics": "safe-after-state-check",
       "successSchemaSHA256": "46cf34d5514c20016a93eeadc9144687b1c228f1667b39f4d9ecae0e2763fa63",
       "title": "Trigger automatic schema changes for a pipeline",
-      "triggerDescription": "Queues a job that brings one running pipeline's destination tables in line with the source: it adds columns the source has and the destination lacks, drops columns deleted from the source when advancedSettings.dropDeletedColumns is on (irreversible), and emails a summary of the DDL it ran. Confirm with the user first. Runs at most once every two hours per pipeline unless forceRefresh is true. Returns 202 once queued, not when the DDL finishes, and 409 if the pipeline isn't running, is locked, or the company hasn't enabled automatic schema changes. For every eligible pipeline at once, use company_trigger_automatic_schema_changes."
+      "triggerDescription": "Queues a job that brings one running pipeline's destination tables in line with the source: it adds columns the source has and the destination lacks, drops columns deleted from the source when advancedSettings.dropDeletedColumns is on (irreversible), and emails a summary of the DDL it ran. Confirm with the user first. Runs at most once every two hours per pipeline unless forceRefresh is true. Returns 202 once queued, not when the DDL finishes, and 409 if the pipeline isn't running, is locked, or the company hasn't enabled automatic schema changes. A forced request also returns 409 if a run is already queued or running. Retry after it finishes. For every eligible pipeline at once, use company_trigger_automatic_schema_changes."
     },
     {
       "annotations": {
@@ -1512,12 +1512,12 @@
       "name": "pipeline_update",
       "outputSensitivity": "none",
       "path": "/pipelines/{uuid}",
-      "requestSchemaSHA256": "78cc18c709f30cc19dee8b80a557cf8120d30f5e6e291a41a7e53acca0dea0c9",
+      "requestSchemaSHA256": "e54126a0d6f1803d4513f9b878d8a30b174b4870734e1bf722429a28b62b39e8",
       "requiredScopes": [
         "pipelines:write"
       ],
       "retrySemantics": "unsafe",
-      "successSchemaSHA256": "09228c168dbcc841ebb7d354a97c61e63c7d4171d135103bcd23a7da7cc750ea",
+      "successSchemaSHA256": "5902cdfa8e0c34c01f876347cac0d3f56a67b39f6229dfa4311406164efae082",
       "title": "Update pipeline",
       "triggerDescription": "Replaces the full pipeline configuration (not a PATCH). Echo the last FullPipeline from pipeline_create_from_source, pipeline_update, or pipeline_detail \u2014 not pipeline_list \u2014 and send destinationUUID and tables together; a destination-only body is rejected and omitting tables deletes all tables."
     },
@@ -1539,7 +1539,7 @@
         "pipelines:write"
       ],
       "retrySemantics": "safe-after-state-check",
-      "successSchemaSHA256": "d918aa8db26f00874eafd2fa306a4a698df4c294674d3ad7cf29f0dddaa34bf8",
+      "successSchemaSHA256": "b5b6bfd24e747cbf84c79fc36117d47149451e95bf63e21fa44cca3dcd914bb9",
       "title": "Update pipeline status",
       "triggerDescription": "Pauses or resumes an already-deployed pipeline and queues a deploy. status paused stops the pipeline's capture and writes (a shared source reader keeps capturing for its other pipelines); transfer paused stops writing to the destination while the source keeps being read (not allowed for Kafka destinations); running resumes after validating the pipeline and the company's table limit. Returns 409 if the pipeline already has that status. For a first deploy, use pipeline_start."
     },
@@ -1561,7 +1561,7 @@
         "pipelines:write"
       ],
       "retrySemantics": "safe-after-state-check",
-      "successSchemaSHA256": "09228c168dbcc841ebb7d354a97c61e63c7d4171d135103bcd23a7da7cc750ea",
+      "successSchemaSHA256": "5902cdfa8e0c34c01f876347cac0d3f56a67b39f6229dfa4311406164efae082",
       "title": "Add or change pipeline tables",
       "triggerDescription": "Adds tables to a pipeline or changes settings of tables it has (status, history mode, individual deployment, advancedSettings). Prefer it over pipeline_update for table edits: tables and fields left out keep their current values, and it can't remove a table. Name an existing table by its uuid from pipeline_detail, or by name and schema; a name and schema that match nothing adds the table as a draft. status only moves between streaming and paused. Returns 409 if the tables changed concurrently: call pipeline_detail and retry. Saves only: call pipeline_start to deploy. Pausing a table or turning on history mode changes replication, so confirm with the user first."
     },
@@ -1847,7 +1847,7 @@
         "source_readers:read"
       ],
       "retrySemantics": "safe",
-      "successSchemaSHA256": "2eae0a1a6f6b282309b5962d8f1656e0eb4b2708ef2aa989a606d376e25859e8",
+      "successSchemaSHA256": "2da23eab561368ab72d433c4e6736ef94665e1a9ce64206f8f0377ba4e42fc39",
       "title": "Get a source reader",
       "triggerDescription": "Returns a source reader by uuid from pipeline_detail.sourceReaderUUID, not a pipeline uuid or connector uuid. Includes database, tablesConfig, and settings (replicationSlotOverride, publicationNameOverride, heartbeats). Sensitive fields may be present. Echo this into source_reader_update; do not invent a partial body. If pipeline_start 400s that two readers share slot artie, GET this, set settings.replicationSlotOverride to a unique lowercase name (digits and underscores, <=63), POST source_reader_update, then retry start."
     },
@@ -1864,12 +1864,12 @@
       "name": "source_reader_update",
       "outputSensitivity": "restricted-credentials",
       "path": "/source-readers/{uuid}",
-      "requestSchemaSHA256": "cfe7c4e6fecb6318e3183a9dd1371db4fa3ee8480aefc8586bab6eee9187d941",
+      "requestSchemaSHA256": "6e949fe720b0ae7b19a58c78904b8c1791453543cc680a72e41b2be0553d43aa",
       "requiredScopes": [
         "source_readers:write"
       ],
       "retrySemantics": "unsafe",
-      "successSchemaSHA256": "2eae0a1a6f6b282309b5962d8f1656e0eb4b2708ef2aa989a606d376e25859e8",
+      "successSchemaSHA256": "2da23eab561368ab72d433c4e6736ef94665e1a9ce64206f8f0377ba4e42fc39",
       "title": "Update a source reader",
       "triggerDescription": "Applies a SourceReader from source_reader_detail. Echo the last GET and change only the intended fields. Omitting name, database, or connectorUUID blanks them. To fix a duplicate Postgres slot (pipeline_start 400 that two readers share artie), set settings.replicationSlotOverride to a unique lowercase name, then pipeline_start. This is not pipeline_update or connector_update."
     },
